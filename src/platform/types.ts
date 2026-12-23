@@ -103,6 +103,14 @@ export interface PlatformSkills {
   delete(id: string): Promise<SkillOperationResult>;
   /** Desktop only: the folder skills are stored in. */
   getDir?(): Promise<SkillOperationResult>;
+  /** Web: import a skill package (.zip / .skill with a SKILL.md, or a .md); `code` says why it failed. */
+  importPackage?(file: File, opts?: { replace?: boolean; shared?: boolean }): Promise<SkillOperationResult & { code?: string }>;
+  /** Web: where a skill downloads as a .zip package. */
+  exportUrl?(id: string): string;
+  /** Web: whether the model may load the skill by itself when a task matches. */
+  setAutoLoad?(id: string, autoLoad: boolean): Promise<SkillOperationResult>;
+  /** Web: whether the user may share skills with everyone (admins). */
+  canShare?(): Promise<boolean>;
   openDir?(): Promise<SkillOperationResult>;
 }
 

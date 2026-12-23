@@ -308,7 +308,16 @@ settings, rate limits, a responsive UI) and Phase 1b:
   composer, to open it read-only: images full size, PDF pages, a document's
   text, CSV and spreadsheets as tables.
 - **Skills** stored in the database (built-ins plus each user's own;
-  `/skill args` in the composer).
+  `/skill args` in the composer). Settings → Skills imports **skill
+  packages**: a `.zip` or `.skill` with a `SKILL.md` (name and description
+  in its frontmatter, then the instructions) plus any `scripts/`,
+  `references/` or `assets/` files, or a single `.md`; any skill exports
+  back to a `.zip`. Claude sees only each skill's description and loads the
+  instructions (`load_skill`) and files (`read_skill_file`) when a task
+  matches; turn "Auto" off to keep a skill to `/command` only. Scripts are
+  never run on the server, only by the model through the sandboxed code
+  tool. Admins can share an imported skill with everyone; a user's own
+  skill with the same name wins. `/skill-creator` helps write a new one.
 - **Personal connections** (the `connections.own` permission, off by
   default): users add their own API keys, and every request they cause goes
   through the SSRF guard.

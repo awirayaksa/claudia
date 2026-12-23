@@ -43,6 +43,7 @@ import { NO_TOOLS, type RunToolset } from './tools';
 import { fallbackTitle, generateFollowUps, generateTitle } from './tasks';
 import type { FileService } from '../modules/files/service';
 import type { SkillService } from '../modules/skills/service';
+import { SKILL_TOOL_NAMES, SKILL_TOOLS, runSkillTool, skillsPrompt } from '../modules/skills/skill-tools';
 import type { UsageService } from '../modules/usage/service';
 import type { MemoryStore } from '../modules/memories/store';
 import type { FolderService } from '../modules/chats/folders';
@@ -531,6 +532,9 @@ export class ChatOrchestrator {
     }
     // Like the desktop: the skill follows the global prompt
     if (plan.skillPrompt) after.push({ role: 'system', content: plan.skillPrompt });
+    // Skills the model loads by itself when a task matches (names and descriptions only)
+    const autoSkills = this.deps.skills ? await this.deps.skills.autoSkills(user.id).catch(() => []) : [];
+    if (autoSkills.length) after.push({ role: 'system', content: skillsPrompt(autoSkills) });
     for (const f of folders) {
       if (f.systemPrompt?.trim()) after.push(sys(f.systemPrompt));
     }
@@ -587,6 +591,7 @@ export class ChatOrchestrator {
             history,
             prefs,
             memory: memoryTools ? { folderIds, sensitive: userSettings.memory?.sensitive === true } : null,
+            skills: autoSkills.length > 0,
             toolset,
             fileOpts,
             // The browser keeps one session per chat; replies side by side don't share one
@@ -639,6 +644,8 @@ export class ChatOrchestrator {
       prefs: Record<string, any>;
       /** The memory tools are offered (with what they need). */
       memory: { folderIds: string[]; sensitive: boolean } | null;
+      /** load_skill and read_skill_file are offered. */
+      skills: boolean;
       toolset: RunToolset;
       fileOpts: ToOpenAIOptions;
       sessionKey: string;
@@ -769,12 +776,14 @@ export class ChatOrchestrator {
         ...(plan.imageGen ? [IMAGE_TOOL] : []),
         ...(opts.memory ? memoryToolDefinitions(!!chat.folderId) : []),
         ...(plan.pastChats ? CHAT_SEARCH_TOOLS : []),
+        ...(opts.skills ? SKILL_TOOLS : []),
       ];
+      const isSkillTool = (name: string) => opts.skills && SKILL_TOOL_NAMES.has(name);
       const isChatSearch = (name: string) => plan.pastChats && CHAT_SEARCH_TOOL_NAMES.has(name);
       const isMemoryTool = (name: string) => !!opts.memory && MEMORY_TOOL_NAMES.has(name);
       const isTodo = (name: string) => !!plan.agent && name === TODO_TOOL_NAME;
       const onServer = (name: string) =>
-        (plan.imageGen && name === IMAGE_TOOL_NAME) || isMemoryTool(name) || isServerCode(name) || isChatSearch(name) || isTodo(name);
+        (plan.imageGen && name === IMAGE_TOOL_NAME) || isMemoryTool(name) || isServerCode(name) || isChatSearch(name) || isTodo(name) || isSkillTool(name);
       const inBrowser = (name: string) => plan.codeEngine === 'browser' && CLIENT_TOOL_NAMES.has(name);
       const isServerCode = (name: string) => plan.codeEngine === 'server' && name === RUN_CODE_TOOL_NAME;
       const firstTurnOnly = opts.toolset.firstTurnOnly || !!target.connection.quirks.toolsFirstTurnOnly;
@@ -923,6 +932,8 @@ export class ChatOrchestrator {
                   ? this.todoTool(plan, assistantId, call, builder)
                 : isChatSearch(call.function.name)
                   ? await this.searchChats(plan, assistantId, call, builder)
+                : isSkillTool(call.function.name)
+                  ? await this.skillTool(plan, call)
                 : isServerCode(call.function.name)
                   ? await this.runServerCode(plan, assistantId, call, signal)
                   : isMemoryTool(call.function.name)
@@ -1196,6 +1207,15 @@ export class ChatOrchestrator {
         result: { type: 'tool_result', callId: call.id, content: JSON.stringify({ error: err instanceof Error ? err.message : String(err) }), isError: true },
       };
     }
+  }
+
+  /** load_skill / read_skill_file, as the user. */
+  private async skillTool(plan: RunPlan, call: ToolCall): Promise<ToolExecution> {
+    const { content, isError } = await runSkillTool(this.deps.skills!, plan.user.id, call).catch((err) => ({
+      content: JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
+      isError: true,
+    }));
+    return { serverId: 'claudia', tool: call.function.name, result: { type: 'tool_result', callId: call.id, content, ...(isError ? { isError: true } : {}) } };
   }
 
   /** A memory tool call, as the user; a change shows as a chip under the reply. */

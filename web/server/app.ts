@@ -199,7 +199,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     : new LocalStorage(path.join(deps.config.dataDir, 'storage'));
   const extract = new ExtractPool();
   const files = new FileService({ db: deps.db.db, storage, extract, log: app.log });
-  const skills = new SkillService(deps.db.db);
+  const skills = new SkillService(deps.db.db, storage);
   const rag = new RagConfig({ db: deps.db.db, secrets, cluster });
   const media = new MediaConfig({ db: deps.db.db, secrets, cluster });
   const jobQueue = new JobQueue({ db: deps.db.db, log: app.log, notifier: deps.db });
