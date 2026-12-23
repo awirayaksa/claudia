@@ -13,7 +13,7 @@ import type { MessageNode } from '@/types/turn.types';
 import { nodeText, toDisplayMessage } from './to-display';
 import { leafUnder, modelColumns, siblingsOf, type ModelColumn } from './tree';
 import { VersionSwitcher } from './VersionSwitcher';
-import { findArtifacts, type Artifact } from '@/utils/artifacts';
+import type { ArtifactEvent } from '@/utils/artifacts';
 import { ReadAloudButton } from './voice';
 import { ToolApprovals } from './ToolApprovals';
 import { TaskChip, TodoChecklist, todoOf } from './TodoChecklist';
@@ -30,8 +30,10 @@ export interface TurnHandlers {
   onRate?: (node: MessageNode, rating: 1 | -1 | null, feedback?: { comment?: string; reasons?: string[] }) => void;
   onFollowUp?: (text: string) => void;
   onStop?: () => void;
-  /** Show a reply's HTML/SVG/React code live. */
-  onArtifact?: (artifact: Artifact) => void;
+  /** Open an artifact (by its key) at a version. */
+  onArtifact?: (key: string, version: number) => void;
+  /** What each reply did to artifacts (made or updated them, or a patch that didn't apply), by message id. */
+  artifactEvents?: Map<string, ArtifactEvent[]>;
   /** How replies are read aloud (none: no button). */
   readAloud?: 'none' | 'browser' | 'server';
   /** A blind comparison's vote. */
@@ -107,7 +109,7 @@ export function MessageTurns(props: Props) {
         {todo && <TodoChecklist items={todo} running={node.status === 'streaming'} />}
         {reply}
         {!readOnly && node.memoryChanges?.length ? <MemoryChip changes={node.memoryChanges} onUndo={props.onUndoMemory} /> : null}
-        {props.onArtifact && node.status !== 'streaming' && <ArtifactChips node={node} onOpen={props.onArtifact} />}
+        {props.onArtifact && node.status !== 'streaming' && <ArtifactChips events={props.artifactEvents?.get(node.id)} onOpen={props.onArtifact} />}
         {feedbackFor && nodes.find((n) => n.id === feedbackFor)?.parentId === node.parentId && (
           <FeedbackForm
             onCancel={() => setFeedbackFor(null)}
@@ -364,24 +366,32 @@ function AssistantTurn(
   );
 }
 
-/** "Preview" chips for a reply's complete HTML, SVG and React blocks. */
-function ArtifactChips({ node, onOpen }: { node: MessageNode; onOpen: (a: Artifact) => void }) {
+/** Chips for the artifacts a reply made or updated (and patches that didn't apply). */
+function ArtifactChips({ events, onOpen }: { events?: ArtifactEvent[]; onOpen: (key: string, version: number) => void }) {
   const { t } = useTranslation();
-  const artifacts = findArtifacts(nodeText(node));
-  if (artifacts.length === 0) return null;
+  if (!events?.length) return null;
   return (
     <div className="-mt-1 mb-4 flex flex-wrap gap-1.5 ps-[30px] text-xs" data-testid="artifacts">
-      {artifacts.map((a, i) => (
-        <button
-          key={i}
-          className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 hover:border-accent"
-          onClick={() => onOpen(a)}
-        >
-          <span className="text-accent">▶</span>
-          <span className="font-medium">{a.title}</span>
-          <span className="text-text-secondary">{t(`artifacts.kind.${a.kind}`)}</span>
-        </button>
-      ))}
+      {events.map((e, i) =>
+        e.type === 'version' ? (
+          <button
+            key={i}
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1 hover:border-accent"
+            onClick={() => onOpen(e.key, e.version)}
+          >
+            <span className="text-accent">▶</span>
+            <span className="font-medium">{e.artifact.title}</span>
+            <span className="text-text-secondary">
+              {e.artifact.kind === 'code' ? e.artifact.language : t(`artifacts.kind.${e.artifact.kind}`)}
+              {e.version > 1 && ` · ${t('artifacts.versionShort', { n: e.version })}`}
+            </span>
+          </button>
+        ) : (
+          <span key={i} className="rounded-lg border border-error/40 px-2.5 py-1 text-error" title={e.failed} role="status">
+            {t('artifacts.patchFailed', { title: e.title })}
+          </span>
+        )
+      )}
     </div>
   );
 }

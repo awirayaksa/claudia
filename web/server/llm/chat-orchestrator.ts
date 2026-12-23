@@ -28,6 +28,7 @@ import {
 } from '../../../src/services/chat/context-budget';
 import { coerceEffort, resolveEffort, type ReasoningEffort } from '../../../src/utils/effort-utils';
 import { VISUAL_EXPLANATIONS_PROMPT } from '../../../src/utils/visual-explanations';
+import { ARTIFACTS_PROMPT } from '../../../src/utils/artifacts';
 import type { ChatCompletionRequest, ChatMessage, RequestOptions } from '../../../src/types/api.types';
 import type { ToolCall } from '../../../src/types/message.types';
 import type { MessageNode, MessagePart, PartOf, ToolImage } from '../../../src/types/turn.types';
@@ -511,7 +512,7 @@ export class ChatOrchestrator {
     // System prompts, most general first: the diagram guidance, the user's,
     // the custom model's, memories, the skill, each folder's, the chat's
     const before: ChatMessage[] = [];
-    if (prefs.visualExplanations !== false) before.push({ role: 'system', content: VISUAL_EXPLANATIONS_PROMPT });
+    if (prefs.visualExplanations !== false) before.push({ role: 'system', content: `${VISUAL_EXPLANATIONS_PROMPT}\n\n${ARTIFACTS_PROMPT}` });
     if (typeof prefs.systemPrompt === 'string' && prefs.systemPrompt.trim()) before.push(sys(prefs.systemPrompt));
     const after: ChatMessage[] = [];
     const userText = plan.userNode.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');

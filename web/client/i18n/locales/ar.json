@@ -868,8 +868,18 @@
     "kind": {
       "html": "HTML",
       "svg": "SVG",
-      "react": "React"
-    }
+      "react": "React",
+      "markdown": "مستند",
+      "mermaid": "مخطط",
+      "code": "شيفرة"
+    },
+    "edited": "معدّل",
+    "previous": "الإصدار السابق",
+    "next": "الإصدار التالي",
+    "version": "الإصدار {{n}} من {{count}}",
+    "versionShort": "إ{{n}}",
+    "changes": "التغييرات",
+    "patchFailed": "لم يُطبَّق تعديل على «{{title}}»"
   },
   "voice": {
     "dictate": "إملاء",

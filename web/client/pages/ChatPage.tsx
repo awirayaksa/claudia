@@ -56,7 +56,7 @@ import { ContextBar, hashMenuItems, refFromItem, sameRef, UrlDialog, urlRefsIn, 
 import { useBrowserTools } from '../chat/browser-tools';
 import { ArtifactPanel } from '../chat/ArtifactPanel';
 import { MicButton } from '../chat/voice';
-import type { Artifact } from '@/utils/artifacts';
+import { conversationArtifacts } from '@/utils/artifacts';
 import type { MessageRef } from '@shared/knowledge';
 
 /** The model last picked by this user (per browser), for new chats. */
@@ -129,7 +129,7 @@ export function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chat?.id]);
   const [askUrl, setAskUrl] = useState(false);
-  const [artifact, setArtifact] = useState<Artifact | null>(null);
+  const [artifact, setArtifact] = useState<{ key: string; version: number } | null>(null);
   const toggle = (id: string) => (on: boolean) => setFeatures((f) => ({ ...f, [id]: on }));
   const toggles: FeatureToggle[] = [
     ...(session?.features?.webSearch && permissions?.['features.web_search']
@@ -222,6 +222,12 @@ export function ChatPage() {
   // Until the finished run's chat is refetched, its leaf is the run's
   const leafId = live?.leafId ?? chat?.currentLeafId ?? null;
   const path = useMemo(() => visiblePath(nodes, leafId), [nodes, leafId]);
+  // The conversation's artifacts and their versions (finished replies only)
+  const artifacts = useMemo(
+    () => conversationArtifacts(path.filter((n) => n.role === 'assistant' && n.status !== 'streaming').map((n) => ({ id: n.id, text: nodeText(n) }))),
+    [path]
+  );
+  const openArtifact = artifact ? artifacts.entries.find((e) => e.key === artifact.key) : undefined;
 
   // Keep the newest message in view while it streams
   const lastText = path.length ? nodeText(path[path.length - 1]).length : 0;
@@ -527,7 +533,8 @@ export function ChatPage() {
               onFollowUp={(q) => handleSend(q)}
               onStop={handleStop}
               onApproval={(callId, approved) => live && answerApproval({ runId: live.runId, callId, approved }).unwrap()}
-              onArtifact={setArtifact}
+              onArtifact={(key, version) => setArtifact({ key, version })}
+              artifactEvents={artifacts.events}
               readAloud={voice?.readAloud ?? 'none'}
             />
           )}
@@ -619,7 +626,14 @@ export function ChatPage() {
             if (prompt) openPrompt(prompt, insert);
           }}
         />
-        {artifact && <ArtifactPanel artifact={artifact} onClose={() => setArtifact(null)} />}
+        {artifact && openArtifact && (
+          <ArtifactPanel
+            entry={openArtifact}
+            version={Math.min(artifact.version, openArtifact.versions.length)}
+            onVersion={(version) => setArtifact({ key: artifact.key, version })}
+            onClose={() => setArtifact(null)}
+          />
+        )}
         {askUrl && (
           <UrlDialog
             onClose={() => setAskUrl(false)}

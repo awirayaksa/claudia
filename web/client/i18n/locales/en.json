@@ -811,8 +811,18 @@
     "kind": {
       "html": "HTML",
       "svg": "SVG",
-      "react": "React"
-    }
+      "react": "React",
+      "markdown": "Document",
+      "mermaid": "Diagram",
+      "code": "Code"
+    },
+    "edited": "edited",
+    "previous": "Previous version",
+    "next": "Next version",
+    "version": "Version {{n}} of {{count}}",
+    "versionShort": "v{{n}}",
+    "changes": "Changes",
+    "patchFailed": "An edit to “{{title}}” didn't apply"
   },
   "voice": {
     "dictate": "Dictate",
