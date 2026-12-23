@@ -149,7 +149,30 @@ export interface PlatformFiles {
   openLocal?(path: string): Promise<void>;
   /** Desktop: show that file in the system file manager. */
   revealLocal?(path: string): Promise<void>;
+  /**
+   * What an attachment's preview shows (PDF pages as images, or the file's
+   * extracted text). Null: no preview for it (images preview from their URL).
+   */
+  preview?(attachment: Attachment): Promise<FilePreview | null>;
 }
+
+/** An attachment's read-only preview. */
+export type FilePreview =
+  | {
+      kind: 'pdf';
+      /** Page image URLs (the first pages). */
+      pages: string[];
+      totalPages: number;
+      /** Its text, for searching and copying. */
+      text?: string;
+    }
+  | {
+      kind: 'text';
+      text: string;
+      truncated?: boolean;
+      /** How to show it: as is, rendered Markdown, a CSV table, or spreadsheet tabs. */
+      format: 'plain' | 'markdown' | 'csv' | 'sheets';
+    };
 
 /** Host events shared code can subscribe to. */
 export interface PlatformEventMap {

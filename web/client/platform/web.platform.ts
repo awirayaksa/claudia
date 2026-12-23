@@ -4,6 +4,7 @@
  * "not available" in the usual `{ success: false, error }` shape.
  */
 import type {
+  FilePreview,
   ClaudiaPlatform,
   PlatformEvent,
   PlatformEventMap,
@@ -101,9 +102,19 @@ export function uploadFile(file: File, onProgress?: (percent: number) => void): 
       name: f.name,
       size: f.size,
       mimeType: f.mime,
+      url: `/api/files/${f.id}/content`,
       ...(f.textTruncated ? { textTruncated: true } : {}),
     };
   })();
+}
+
+const FILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** An uploaded file's preview from the server (PDF pages or extracted text). */
+export async function previewFile(attachment: Attachment): Promise<FilePreview | null> {
+  if (!FILE_ID.test(attachment.id)) return null;
+  const res = await apiFetch<{ preview: FilePreview | null }>(`/api/files/${attachment.id}/preview`);
+  return res.preview;
 }
 
 export function createWebPlatform(opts: WebPlatformOptions = {}): ClaudiaPlatform {
@@ -261,6 +272,7 @@ export function createWebPlatform(opts: WebPlatformOptions = {}): ClaudiaPlatfor
       // Images go to the server too: the model reads every attachment from there
       handlesImages: true,
       upload: uploadFile,
+      preview: previewFile,
     },
     events: { on: (event, cb) => events.on(event, cb) },
     uiSandbox: {

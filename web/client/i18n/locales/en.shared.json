@@ -156,6 +156,17 @@
     "visualExplanations": "Visual explanations",
     "visualExplanationsHelp": "Let the model illustrate explanations with diagrams (added before your system prompt)"
   },
+  "preview": {
+    "actualSize": "Actual size",
+    "download": "Download",
+    "fit": "Fit to window",
+    "loading": "Loading…",
+    "morePages": "Showing the first {{shown}} of {{total}} pages. Download the file for the rest.",
+    "none": "This file can't be previewed. Download it to open it.",
+    "open": "Open preview",
+    "page": "Page {{n}}",
+    "truncated": "The text was cut short; download the file for all of it."
+  },
   "reasoning": {
     "thinking": "Thinking…",
     "thoughtFor": "Thought for {{duration}}"

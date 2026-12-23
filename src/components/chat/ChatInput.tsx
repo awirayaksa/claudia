@@ -17,6 +17,7 @@ import { getPlatform } from '../../platform';
 import { useT } from '../../i18n';
 import { Modal } from '../common/Modal';
 import { isLongPaste, lineCount, pastedTextFile } from '../../utils/pasted-text';
+import { AttachmentPreview, canPreview } from './AttachmentPreview';
 
 interface ChatInputProps {
   onSend: (message: string, attachments?: Attachment[]) => void;
@@ -109,6 +110,7 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
   const pasteLongAsFile = useAppSelector((state) => state.settings.preferences.pasteLongTextAsFile) !== false;
   const [pastedTexts, setPastedTexts] = useState<Record<string, string>>({});
   const [viewingPaste, setViewingPaste] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState<Attachment | null>(null);
   const pasteCount = useRef(0);
 
   const dispatch = useAppDispatch();
@@ -589,14 +591,20 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
                   </p>
                 </button>
               ) : (
-                <div className="flex-1 min-w-0">
+                <button
+                  type="button"
+                  className="flex-1 min-w-0 text-start disabled:cursor-default"
+                  disabled={!canPreview(attachment)}
+                  onClick={() => setPreviewing(attachment)}
+                  title={canPreview(attachment) ? t('preview.open', 'Open preview') : undefined}
+                >
                   <p className="text-xs font-medium text-text-primary truncate max-w-[150px]">
                     {attachment.name}
                   </p>
                   <p className="text-xs text-text-secondary">
                     {formatFileSize(attachment.size)}
                   </p>
-                </div>
+                </button>
               )}
               <button
                 onClick={() => removeAttachment(attachment.id)}
@@ -611,6 +619,8 @@ export const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({
           ))}
         </div>
       )}
+
+      {previewing && <AttachmentPreview attachment={previewing} onClose={() => setPreviewing(null)} />}
 
       {viewingPaste && pastedTexts[viewingPaste] !== undefined && (
         <Modal
