@@ -6,6 +6,7 @@ import { createApi, type BaseQueryFn } from '@reduxjs/toolkit/query/react';
 import { apiFetchRaw, toApiError, ApiRequestError } from './http';
 import type { MCPPrompt, MCPResource } from '@/types/mcp.types';
 import type { MessagePart } from '@/types/turn.types';
+import type { ArtifactDetail, ArtifactSummary, PublishedArtifactView } from '@shared/artifacts';
 import type { AdminUser, MfaSetup, MfaStatus, PublicUser, SessionInfo, SessionResponse, SignInResponse, SsoProviderInput, SsoProviderView } from '@shared/auth';
 import type { ArenaVoteResult, ArenaWinner, LeaderboardResponse } from '@shared/arena';
 import type { NoteDetail, NoteInput, NoteSummary } from '@shared/notes';
@@ -118,6 +119,7 @@ export const api = createApi({
   reducerPath: 'api',
   baseQuery,
   tagTypes: [
+    'Artifacts',
     'Styles',
     'Session',
     'Chats',
@@ -280,6 +282,33 @@ export const api = createApi({
         );
         queryFulfilled.catch(patch.undo);
       },
+    }),
+    /** The user's artifacts across chats (latest versions). */
+    artifacts: b.query<{ artifacts: ArtifactSummary[] }, { q?: string; kind?: string } | void>({
+      query: (args) => {
+        const qs = new URLSearchParams(Object.entries(args ?? {}).filter(([, v]) => v) as Array<[string, string]>).toString();
+        return `/artifacts${qs ? `?${qs}` : ''}`;
+      },
+      providesTags: ['Artifacts'],
+    }),
+    artifactItem: b.query<{ artifact: ArtifactDetail }, { chatId: string; key: string }>({
+      query: ({ chatId, key }) => `/artifacts/item?chatId=${encodeURIComponent(chatId)}&key=${encodeURIComponent(key)}`,
+      providesTags: ['Artifacts'],
+    }),
+    publishArtifact: b.mutation<{ token: string }, { chatId: string; key: string }>({
+      query: (body) => ({ url: '/artifacts/publish', method: 'POST', body }),
+      invalidatesTags: ['Artifacts'],
+    }),
+    unpublishArtifact: b.mutation<{ ok: true }, string>({
+      query: (token) => ({ url: `/artifacts/published/${encodeURIComponent(token)}`, method: 'DELETE' }),
+      invalidatesTags: ['Artifacts'],
+    }),
+    publishedArtifact: b.query<{ artifact: PublishedArtifactView }, string>({
+      query: (token) => `/published/${encodeURIComponent(token)}`,
+    }),
+    remixArtifact: b.mutation<{ chatId: string }, string>({
+      query: (token) => ({ url: `/published/${encodeURIComponent(token)}/remix`, method: 'POST', body: {} }),
+      invalidatesTags: ['Chats'],
     }),
     /** Rewrite a passage of a reply as told: a new version of the reply, made current. */
     editPassage: b.mutation<
@@ -964,6 +993,12 @@ export const {
   useMcpServersQuery,
   useMcpCatalogQuery,
   useEditPassageMutation,
+  useArtifactsQuery,
+  useArtifactItemQuery,
+  usePublishArtifactMutation,
+  useUnpublishArtifactMutation,
+  usePublishedArtifactQuery,
+  useRemixArtifactMutation,
   useReadMcpResourceMutation,
   useRunMcpPromptMutation,
   useSetMcpServerEnabledMutation,

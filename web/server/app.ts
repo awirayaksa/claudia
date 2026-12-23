@@ -58,6 +58,7 @@ import { McpPools } from './mcp/mcp-pool';
 import { LdapService } from './auth/ldap';
 import { ShareService } from './modules/shares/service';
 import { shareRoutes, sharedRoutes } from './modules/shares/routes';
+import { artifactRoutes, publishedArtifactRoutes } from './modules/artifacts/routes';
 import { ChatRepo, TEMPORARY_CHAT_TTL_MS } from './modules/chats/repo';
 import { adminLdapRoutes } from './auth/ldap-routes';
 import { adminMcpRoutes, mcpUserRoutes, toolRoutes } from './mcp/routes';
@@ -454,6 +455,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       await api.register((a) => folderRoutes(a, ctx), { prefix: '/folders' });
       await api.register((a) => shareRoutes(a, ctx), { prefix: '/shares' });
       await api.register((a) => sharedRoutes(a, ctx), { prefix: '/shared' });
+      await api.register((a) => artifactRoutes(a, ctx), { prefix: '/artifacts' });
+      await api.register((a) => publishedArtifactRoutes(a, ctx), { prefix: '/published' });
       await api.register((a) => runRoutes(a, ctx), { prefix: '/runs' });
       await api.register((a) => llmRoutes(a, ctx), { prefix: '/llm' });
       await api.register((a) => userConnectionRoutes(a, ctx), { prefix: '/connections' });

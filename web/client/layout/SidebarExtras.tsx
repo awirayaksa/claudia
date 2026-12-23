@@ -20,6 +20,9 @@ export function SidebarExtras() {
 
   return (
     <div className="px-2 pb-2 text-sm" data-testid="sidebar-extras">
+      <NavLink to="/artifacts" className={link}>
+        <span aria-hidden>◧</span> {t('artifacts.title')}
+      </NavLink>
       {permissions?.['features.notes'] && (
         <NavLink to="/notes" className={link}>
           <span aria-hidden>🗒</span> {t('notes.title')}

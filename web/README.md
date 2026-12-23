@@ -155,6 +155,13 @@ Phase 5 (advanced tools):
   ```` ```patch id="page" ```` block of SEARCH/REPLACE edits, makes a new
   version, and the panel steps through them and shows what changed. Named
   Markdown documents, Mermaid diagrams and code files open in the panel too.
+- **Artifacts gallery and publishing** (Artifacts in the sidebar): every
+  artifact of your chats at its latest version, with search and a type
+  filter. Publish one from its panel to a `/a/<token>` link (publishing again
+  refreshes it and keeps the link; unpublish any time); whoever opens it
+  signed in can **Remix** it into a new chat. Admin → Settings → Artifacts
+  decides who may open published links: anyone, signed-in users only, or
+  nobody (publishing off). Publishing also needs the `chat.share` permission.
 - **Charts:** a ```` ```chart ```` block (JSON: bar, line, area, scatter or
   pie) is drawn inline with tooltips, a legend that hides series, Copy data
   (CSV) and Download PNG. The desktop app draws them too.
@@ -297,6 +304,9 @@ settings, rate limits, a responsive UI) and Phase 1b:
   images (charts, scans, layout), rendered once with the optional
   `@napi-rs/canvas`; connections marked "can't read images" get the text,
   and the user is told.
+- **Attachment previews:** click an attachment, in a message or in the
+  composer, to open it read-only: images full size, PDF pages, a document's
+  text, CSV and spreadsheets as tables.
 - **Skills** stored in the database (built-ins plus each user's own;
   `/skill args` in the composer).
 - **Personal connections** (the `connections.own` permission, off by

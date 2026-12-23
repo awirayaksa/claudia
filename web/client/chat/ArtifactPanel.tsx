@@ -5,23 +5,26 @@
  * or the network; documents and diagrams render like a reply; other code is
  * shown as code. "Changes" compares a version with the one before.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { artifactFileName, lineDiff, type ArtifactEntry } from '@/utils/artifacts';
-import { MarkdownRenderer } from '@/components/chat/MarkdownRenderer';
+import { ArtifactView, LIVE_KINDS, hasPreview } from './ArtifactView';
+import { PublishArtifact } from './PublishArtifact';
 import { usePublicConfigQuery } from '../api/rtk-api';
 import { CloseIcon } from '../components/icons';
 import { saveBlob } from './download';
 import { copyText } from '@/utils/clipboard';
 
-const LIVE = new Set(['html', 'svg', 'react']);
 
 export function ArtifactPanel({
   entry,
   version,
   onVersion,
   onClose,
+  chatId,
 }: {
+  /** The chat it's in: offers Publish. */
+  chatId?: string;
   entry: ArtifactEntry;
   /** 1-based. */
   version: number;
@@ -31,12 +34,11 @@ export function ArtifactPanel({
   const { t } = useTranslation();
   const { data: config } = usePublicConfigQuery();
   const sandbox = config?.sandboxOrigin ?? null;
-  const frame = useRef<HTMLIFrameElement>(null);
   const count = entry.versions.length;
   const current = entry.versions[Math.min(Math.max(version, 1), count) - 1];
   const artifact = current.artifact;
-  const live = LIVE.has(artifact.kind);
-  const canPreview = live ? !!sandbox : artifact.kind !== 'code';
+  const live = LIVE_KINDS.has(artifact.kind);
+  const canPreview = hasPreview(artifact, sandbox);
   const [tab, setTab] = useState<'preview' | 'code' | 'changes'>(canPreview ? 'preview' : 'code');
   const [copied, setCopied] = useState(false);
   const shownTab = tab === 'preview' && !canPreview ? 'code' : tab === 'changes' && version < 2 ? (canPreview ? 'preview' : 'code') : tab;
@@ -44,18 +46,6 @@ export function ArtifactPanel({
     () => (shownTab === 'changes' && version > 1 ? lineDiff(entry.versions[version - 2].artifact.code, artifact.code) : []),
     [shownTab, version, entry, artifact.code]
   );
-
-  useEffect(() => {
-    const onMessage = (e: MessageEvent) => {
-      // The host page has an opaque origin: recognize it by its window
-      if (e.source !== frame.current?.contentWindow) return;
-      if (e.data?.type === 'claudia-artifact-ready') {
-        frame.current?.contentWindow?.postMessage({ type: 'claudia-artifact-render', kind: artifact.kind, code: artifact.code }, '*');
-      }
-    };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [artifact]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -103,6 +93,7 @@ export function ArtifactPanel({
               </button>
             )}
           </div>
+          {chatId && <PublishArtifact chatId={chatId} artifactKey={entry.key} />}
           <button
             className="rounded px-2 py-1 text-sm text-text-secondary hover:text-text-primary"
             onClick={() => void copyText(artifact.code).then((ok) => setCopied(ok))}
@@ -120,20 +111,8 @@ export function ArtifactPanel({
           </button>
         </div>
         <div className="min-h-0 flex-1">
-          {shownTab === 'preview' && live && sandbox ? (
-            <iframe
-              ref={frame}
-              key={`${artifact.kind}:${version}:${artifact.code.length}:${artifact.title}`}
-              src={`${sandbox}/artifact.html`}
-              sandbox="allow-scripts"
-              title={artifact.title}
-              className="h-full w-full bg-white"
-              data-testid="artifact-frame"
-            />
-          ) : shownTab === 'preview' ? (
-            <div className="prose-chat h-full overflow-auto bg-background p-4" data-testid="artifact-document">
-              <MarkdownRenderer content={artifact.kind === 'mermaid' ? `\`\`\`mermaid\n${artifact.code}\n\`\`\`` : artifact.code} />
-            </div>
+          {shownTab === 'preview' ? (
+            <ArtifactView artifact={artifact} sandbox={sandbox} frameKey={`${artifact.kind}:${version}:${artifact.code.length}:${artifact.title}`} />
           ) : shownTab === 'changes' ? (
             <pre className="h-full overflow-auto bg-background py-4 text-xs leading-relaxed" data-testid="artifact-diff">
               {diff.map((d, i) => (

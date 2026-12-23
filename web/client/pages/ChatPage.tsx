@@ -650,6 +650,7 @@ export function ChatPage() {
         />
         {artifact && openArtifact && (
           <ArtifactPanel
+            chatId={chat?.temporary ? undefined : chat?.id}
             entry={openArtifact}
             version={Math.min(artifact.version, openArtifact.versions.length)}
             onVersion={(version) => setArtifact({ key: artifact.key, version })}

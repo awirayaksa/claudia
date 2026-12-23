@@ -415,7 +415,12 @@
     "browser_maxTabs": "Tabs per browser",
     "browserTest": "Test the browser",
     "browserTesting": "Starting…",
-    "browserTestOk": "Works (Chromium {{version}})."
+    "browserTestOk": "Works (Chromium {{version}}).",
+    "artifacts": "Artifacts",
+    "artifactsPublish": "Publishing artifacts to a link",
+    "artifactsPublic": "Anyone with the link",
+    "artifactsOrg": "Signed-in users only",
+    "artifactsOff": "Off"
   },
   "notFound": {
     "title": "Page not found",
@@ -822,7 +827,26 @@
     "version": "Version {{n}} of {{count}}",
     "versionShort": "v{{n}}",
     "changes": "Changes",
-    "patchFailed": "An edit to “{{title}}” didn't apply"
+    "patchFailed": "An edit to “{{title}}” didn't apply",
+    "title": "Artifacts",
+    "search": "Search artifacts",
+    "type": "Type",
+    "allTypes": "All types",
+    "empty": "Pages, components, documents and diagrams from your chats show up here.",
+    "noMatch": "No artifacts match.",
+    "inChat": "In “{{title}}”",
+    "publish": "Publish",
+    "published": "Published",
+    "publishLatest": "Publish the latest version",
+    "publishPublic": "Anyone with the link can open it.",
+    "publishOrg": "People signed in here can open it.",
+    "link": "Link",
+    "republish": "Publish the latest version again",
+    "unpublish": "Unpublish",
+    "notFound": "This artifact isn't published, or you can't open it.",
+    "byline": "By {{name}} · {{date}}",
+    "remix": "Remix",
+    "signInToRemix": "Sign in to remix"
   },
   "voice": {
     "dictate": "Dictate",

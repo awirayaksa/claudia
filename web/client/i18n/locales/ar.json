@@ -437,7 +437,12 @@
     "browser_maxTabs": "علامات التبويب لكل متصفح",
     "browserTest": "اختبر المتصفح",
     "browserTesting": "جارٍ التشغيل…",
-    "browserTestOk": "يعمل (Chromium {{version}})."
+    "browserTestOk": "يعمل (Chromium {{version}}).",
+    "artifacts": "المنتجات",
+    "artifactsPublish": "نشر المنتجات برابط",
+    "artifactsPublic": "أي شخص لديه الرابط",
+    "artifactsOrg": "المستخدمون المسجّلون فقط",
+    "artifactsOff": "معطّل"
   },
   "notFound": {
     "title": "الصفحة غير موجودة",
@@ -879,7 +884,26 @@
     "version": "الإصدار {{n}} من {{count}}",
     "versionShort": "إ{{n}}",
     "changes": "التغييرات",
-    "patchFailed": "لم يُطبَّق تعديل على «{{title}}»"
+    "patchFailed": "لم يُطبَّق تعديل على «{{title}}»",
+    "title": "المنتجات",
+    "search": "ابحث في المنتجات",
+    "type": "النوع",
+    "allTypes": "كل الأنواع",
+    "empty": "تظهر هنا الصفحات والمكوّنات والمستندات والمخططات من محادثاتك.",
+    "noMatch": "لا توجد منتجات مطابقة.",
+    "inChat": "في «{{title}}»",
+    "publish": "نشر",
+    "published": "منشور",
+    "publishLatest": "انشر أحدث إصدار",
+    "publishPublic": "يمكن لأي شخص لديه الرابط فتحه.",
+    "publishOrg": "يمكن للمسجّلين هنا فتحه.",
+    "link": "الرابط",
+    "republish": "انشر أحدث إصدار مجددًا",
+    "unpublish": "إلغاء النشر",
+    "notFound": "هذا المنتج غير منشور، أو لا يمكنك فتحه.",
+    "byline": "بواسطة {{name}} · {{date}}",
+    "remix": "إعادة استخدام",
+    "signInToRemix": "سجّل الدخول لإعادة الاستخدام"
   },
   "voice": {
     "dictate": "إملاء",

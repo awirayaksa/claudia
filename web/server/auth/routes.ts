@@ -79,6 +79,10 @@ export async function authRoutes(app: FastifyInstance, ctx: ServerContext): Prom
         arena: arena.enabled && arena.models.length >= 2,
         agent: (await ctx.settings.get('agent')).enabled,
         cloudFiles: await ctx.cloud.available(),
+        ...(await (async () => {
+          const mode = (await ctx.settings.get('artifacts')).publish;
+          return mode === 'off' ? {} : { artifactPublishing: mode };
+        })()),
       },
       mfa,
     };

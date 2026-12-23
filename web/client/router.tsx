@@ -13,6 +13,8 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { NotesPage } from './pages/NotesPage';
 import { ChannelPage } from './pages/ChannelPage';
 import { SchedulesPage } from './pages/SchedulesPage';
+import { PublishedArtifactPage } from './pages/PublishedArtifactPage';
+import { ArtifactsPage } from './pages/ArtifactsPage';
 import { SharePage } from './pages/SharePage';
 import { GroupsPage } from './pages/admin/GroupsPage';
 import { WorkspaceLayout } from './pages/workspace/WorkspaceLayout';
@@ -30,9 +32,10 @@ import { SignInPage } from './pages/admin/SignInPage';
 import { EvaluationsPage } from './pages/admin/EvaluationsPage';
 import { IntegrationsPage } from './pages/admin/IntegrationsPage';
 
-/** Routes. Share links (/s/:token) are outside the sign-in gate. */
+/** Routes. Share links (/s/:token) and published artifacts (/a/:token) are outside the sign-in gate. */
 export const routes: RouteObject[] = [
   { path: '/s/:token', element: <SharePage /> },
+  { path: '/a/:token', element: <PublishedArtifactPage /> },
   {
     element: (
       <AuthGate>
@@ -43,6 +46,7 @@ export const routes: RouteObject[] = [
       { path: '/', element: <ChatPage /> },
       { path: '/c/:id', element: <ChatPage /> },
       { path: '/settings', element: <SettingsPage /> },
+      { path: '/artifacts', element: <ArtifactsPage /> },
       { path: '/notes', element: <NotesPage /> },
       { path: '/notes/:id', element: <NotesPage /> },
       { path: '/channels/:id', element: <ChannelPage /> },

@@ -175,6 +175,22 @@ export function AdminSettingsPage() {
         </label>
       </Card>
 
+      <Card title={t('admin.artifacts')}>
+        <label className="block text-sm">
+          <span className="mb-1 block">{t('admin.artifactsPublish')}</span>
+          <select
+            className="rounded border border-border bg-background px-2 py-1"
+            value={draft.artifacts.publish}
+            onChange={(e) => set('artifacts', { publish: e.target.value as typeof draft.artifacts.publish })}
+            data-testid="artifacts-publish"
+          >
+            <option value="public">{t('admin.artifactsPublic')}</option>
+            <option value="org">{t('admin.artifactsOrg')}</option>
+            <option value="off">{t('admin.artifactsOff')}</option>
+          </select>
+        </label>
+      </Card>
+
       <Card title={t('admin.compaction')}>
         <p className="mb-2 text-sm text-text-secondary">{t('admin.compactionHelp')}</p>
         <label className="flex items-center gap-2 text-sm">
