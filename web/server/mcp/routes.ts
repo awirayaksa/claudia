@@ -19,11 +19,38 @@ import {
 import { UserMcpServerInput, type UserMcpServerView } from '../../shared/workspace';
 import type { McpServerRow, StoredMcpConfig } from './mcp-pool';
 import type { StoredOAuthConfig } from './oauth';
+import { workspaceMime } from '../../shared/workspace-files';
 
 const IdParams = z.object({ id: z.uuid() });
 
 /** Tool servers one user may add. */
 const MAX_USER_SERVERS = 10;
+/** A resource (or a prompt's embedded ones) attaches at most this many files, this large. */
+const MAX_RESOURCE_FILES = 5;
+const MAX_RESOURCE_BYTES = 10 * 1024 * 1024;
+
+/** A file name for a resource: its URI's last segment (or the given name), with an extension. */
+export function resourceFileName(uri: string | undefined, fallback: string, mime: string | undefined, binary: boolean): string {
+  const fromUri = uri ? decodeURIComponent(uri.replace(/[?#].*$/, '').split('/').filter(Boolean).pop() ?? '') : '';
+  const base = (fromUri || fallback).replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').replace(/^\.+/, '').slice(0, 120) || 'resource';
+  if (/\.[a-z0-9]{1,8}$/i.test(base)) return base;
+  const ext = mime ? EXTENSIONS[mime.split(';')[0].trim()] : undefined;
+  return `${base}${ext ?? (binary ? '' : '.txt')}`;
+}
+
+const EXTENSIONS: Record<string, string> = {
+  'text/plain': '.txt',
+  'text/markdown': '.md',
+  'text/csv': '.csv',
+  'text/html': '.html',
+  'application/json': '.json',
+  'application/pdf': '.pdf',
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+  'image/svg+xml': '.svg',
+};
 
 // ─── OAuth sign-in (shared by own and global servers) ────────────────────────
 
@@ -121,6 +148,59 @@ export async function mcpUserRoutes(app: FastifyInstance, ctx: ServerContext): P
   app.post('/servers/:id/disable', async (req) => {
     const { id } = z.object({ id: z.string().min(1).max(100) }).parse(req.params);
     return { server: await ctx.mcp.setEnabled(currentUser(req).id, id, false) };
+  });
+
+  // ─── Resources and prompts, from the composer ─────────────────────────────
+
+  const ServerParams = z.object({ id: z.string().min(1).max(100) });
+
+  /** What a switched-on server offers besides tools. */
+  app.get('/servers/:id/catalog', async (req) => {
+    const { id } = ServerParams.parse(req.params);
+    return ctx.mcp.catalog(currentUser(req).id, id);
+  });
+
+  /** Resource contents (text or bytes) kept as the user's files, to attach like uploads. */
+  const keepContents = async (userId: string, contents: Array<{ uri?: string; mimeType?: string; text?: string; blob?: string }>, fallbackName: string) => {
+    const out: MessagePart[] = [];
+    for (const [i, c] of contents.slice(0, MAX_RESOURCE_FILES).entries()) {
+      const data = c.blob !== undefined ? Buffer.from(c.blob, 'base64') : c.text !== undefined ? Buffer.from(c.text, 'utf-8') : null;
+      if (!data || data.byteLength > MAX_RESOURCE_BYTES) continue;
+      const name = resourceFileName(c.uri, i === 0 ? fallbackName : `${fallbackName}-${i + 1}`, c.mimeType, c.blob === undefined);
+      const mime = c.mimeType && c.mimeType !== 'application/octet-stream' ? c.mimeType : c.text !== undefined ? 'text/plain' : workspaceMime(name);
+      const row = await ctx.files.ingest(userId, { name, mime, data });
+      out.push({ type: 'file', fileId: row.id, name: row.name, mime: row.mime, size: row.size });
+    }
+    return out;
+  };
+
+  app.post('/servers/:id/resources/read', async (req) => {
+    const me = currentUser(req);
+    const { id } = ServerParams.parse(req.params);
+    const { uri, name } = z.object({ uri: z.string().min(1).max(2000), name: z.string().max(200).optional() }).parse(req.body);
+    const contents = await ctx.mcp.readResource(me.id, id, uri);
+    const files = await keepContents(me.id, contents, name || uri);
+    if (files.length === 0) throw badRequest('The resource is empty or too large to attach.', 'resource_empty');
+    return { files };
+  });
+
+  /** Run a prompt: its text for the message box, and any resources or images it embeds as files. */
+  app.post('/servers/:id/prompts/get', async (req) => {
+    const me = currentUser(req);
+    const { id } = ServerParams.parse(req.params);
+    const body = z
+      .object({ name: z.string().min(1).max(200), arguments: z.record(z.string().max(100), z.string().max(20_000)).default({}) })
+      .parse(req.body);
+    const messages = await ctx.mcp.getPrompt(me.id, id, body.name, body.arguments);
+    const texts: string[] = [];
+    const embedded: Array<{ uri?: string; mimeType?: string; text?: string; blob?: string }> = [];
+    for (const m of messages) {
+      const c = m.content;
+      if (c.type === 'text' && c.text?.trim()) texts.push(c.text.trim());
+      else if (c.type === 'image' && c.data) embedded.push({ mimeType: c.mimeType, blob: c.data });
+      else if (c.type === 'resource') embedded.push({ uri: c.uri, mimeType: c.mimeType, text: c.text, blob: c.data });
+    }
+    return { text: texts.join('\n\n'), files: await keepContents(me.id, embedded, body.name) };
   });
 
   // ─── The user's own remote servers (/api/mcp/own) ─────────────────────────

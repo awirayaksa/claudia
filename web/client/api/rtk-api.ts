@@ -4,6 +4,8 @@
  */
 import { createApi, type BaseQueryFn } from '@reduxjs/toolkit/query/react';
 import { apiFetchRaw, toApiError, ApiRequestError } from './http';
+import type { MCPPrompt, MCPResource } from '@/types/mcp.types';
+import type { MessagePart } from '@/types/turn.types';
 import type { AdminUser, MfaSetup, MfaStatus, PublicUser, SessionInfo, SessionResponse, SignInResponse, SsoProviderInput, SsoProviderView } from '@shared/auth';
 import type { ArenaVoteResult, ArenaWinner, LeaderboardResponse } from '@shared/arena';
 import type { NoteDetail, NoteInput, NoteSummary } from '@shared/notes';
@@ -337,6 +339,17 @@ export const api = createApi({
 
     // ─── Tools, files and own connections ───────────────────────────────────
     mcpServers: b.query<{ servers: McpServerView[] }, void>({ query: () => '/mcp/servers', providesTags: ['McpServers'] }),
+    /** A switched-on server's resources and prompts (for the composer's MCP menu). */
+    mcpCatalog: b.query<{ resources: MCPResource[]; prompts: MCPPrompt[] }, string>({ query: (id) => `/mcp/servers/${encodeURIComponent(id)}/catalog` }),
+    readMcpResource: b.mutation<{ files: Array<Extract<MessagePart, { type: 'file' }>> }, { serverId: string; uri: string; name?: string }>({
+      query: ({ serverId, ...body }) => ({ url: `/mcp/servers/${encodeURIComponent(serverId)}/resources/read`, method: 'POST', body }),
+    }),
+    runMcpPrompt: b.mutation<
+      { text: string; files: Array<Extract<MessagePart, { type: 'file' }>> },
+      { serverId: string; name: string; arguments: Record<string, string> }
+    >({
+      query: ({ serverId, ...body }) => ({ url: `/mcp/servers/${encodeURIComponent(serverId)}/prompts/get`, method: 'POST', body }),
+    }),
     setMcpServerEnabled: b.mutation<{ server: McpServerView }, { id: string; enabled: boolean }>({
       query: ({ id, enabled }) => ({ url: `/mcp/servers/${encodeURIComponent(id)}/${enabled ? 'enable' : 'disable'}`, method: 'POST' }),
       invalidatesTags: ['McpServers'],
@@ -941,6 +954,9 @@ export const {
   useStopRunMutation,
   useAnswerToolApprovalMutation,
   useMcpServersQuery,
+  useMcpCatalogQuery,
+  useReadMcpResourceMutation,
+  useRunMcpPromptMutation,
   useSetMcpServerEnabledMutation,
   useFilesQuery,
   useDeleteFileMutation,

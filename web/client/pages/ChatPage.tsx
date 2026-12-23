@@ -51,6 +51,7 @@ import { TaskFolderPicker } from '../chat/TaskFolderPicker';
 import { askToNotify } from '../chat/task-notify';
 import { PromptVariablesForm } from '../workspace/PromptForm';
 import { StylePicker } from '../chat/StylePicker';
+import { McpButton } from '../chat/McpPicker';
 import { ContextBar, hashMenuItems, refFromItem, sameRef, UrlDialog, urlRefsIn, type FeatureToggle } from '../chat/ContextBar';
 import { useBrowserTools } from '../chat/browser-tools';
 import { ArtifactPanel } from '../chat/ArtifactPanel';
@@ -589,6 +590,11 @@ export function ChatPage() {
           toolbarExtras={
             <>
               <StylePicker value={style} onChange={setStyle} disabled={noModels} />
+              <McpButton
+                disabled={noModels}
+                onAttach={(files) => inputRef.current?.addAttachments(files)}
+                onPrompt={(text) => inputRef.current?.setMessage(text)}
+              />
               <CloudButton
                 disabled={noModels}
                 onImported={(file) =>

@@ -16,7 +16,7 @@ import { MCPClientManager } from '../../../electron/services/mcp.service';
 import { SESSION_META } from '../../../electron/services/builtin-mcp/browser.server';
 import { aliasesToOpenAI, buildToolAliases, normalizeToolResult, resolveToolAlias, type ToolSource } from '../../../src/services/mcp/tool-format';
 import { uiResourceConfirmation } from '../../../src/services/chat/message-builder';
-import type { MCPServerConfig, MCPServerStatus, MCPTool } from '../../../src/types/mcp.types';
+import type { MCPPrompt, MCPPromptMessage, MCPResource, MCPResourceContent, MCPServerConfig, MCPServerStatus, MCPTool } from '../../../src/types/mcp.types';
 import type { Database } from '../db/client';
 import { mcpServers, toolServers, users, type McpTransport, type UserSettings } from '../db/schema';
 import { callOperation } from '../tools/openapi';
@@ -24,7 +24,7 @@ import type { SecretBox } from '../crypto/secrets';
 import type { AppSettings } from '../modules/settings/app-settings';
 import type { RunToolset, ToolExecution } from '../llm/tools';
 import { builtinConfigFor, builtinServers, isBuiltinId, redactWorkspacePath, userWorkspace, type BuiltinDeps } from './builtin';
-import { forbidden, notFound } from '../lib/errors';
+import { badRequest, forbidden, notFound } from '../lib/errors';
 import { changedFiles, snapshotWorkspace } from '../workspace/files';
 import { guardedTransport, type GuardedTransport } from '../net/safe-fetch';
 import type { AccessService } from '../auth/access';
@@ -403,6 +403,36 @@ export class McpPools {
     const meta = sessionKey && isBuiltinId(serverId) ? { [SESSION_META]: sessionKey } : undefined;
     const result = await manager.callTool(serverId, tool, args, undefined, meta);
     return isBuiltinId(serverId) ? redactWorkspacePath(result, userWorkspace(this.deps.dataDir, userId)) : result;
+  }
+
+  /** A server this user has switched on and may use, for its resources and prompts (not OpenAPI servers). */
+  private async usableMcp(userId: string, serverId: string): Promise<MCPClientManager> {
+    const view = (await this.serversFor(userId)).find((s) => s.id === serverId);
+    if (!view || !view.enabled || view.transport === 'openapi') throw notFound('Tool server');
+    const manager = await this.managerFor(userId, serverId);
+    if (manager.getServerStatus(serverId) !== 'ready') throw badRequest(`${view.name} isn't running.`, 'server_not_ready');
+    return manager;
+  }
+
+  /** What a server offers besides tools: resources to attach and prompts to run. */
+  async catalog(userId: string, serverId: string): Promise<{ resources: MCPResource[]; prompts: MCPPrompt[] }> {
+    const manager = await this.usableMcp(userId, serverId);
+    // A server may offer neither (the call then fails): nothing to list
+    const [resources, prompts] = await Promise.all([
+      manager.listResources(serverId).catch(() => []),
+      manager.listPrompts(serverId).catch(() => []),
+    ]);
+    return { resources, prompts };
+  }
+
+  async readResource(userId: string, serverId: string, uri: string): Promise<MCPResourceContent[]> {
+    const manager = await this.usableMcp(userId, serverId);
+    return manager.readResource(serverId, uri);
+  }
+
+  async getPrompt(userId: string, serverId: string, name: string, args: Record<string, string>): Promise<MCPPromptMessage[]> {
+    const manager = await this.usableMcp(userId, serverId);
+    return manager.getPrompt(serverId, name, args);
   }
 
   /** Tool definitions of a server for this user (for UI-action checks). */
