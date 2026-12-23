@@ -301,6 +301,33 @@ export function AdminSettingsPage() {
         )}
       </Card>
 
+      <Card title={t('admin.research')}>
+        <p className="mb-2 text-sm text-text-secondary">{t('admin.researchHelp')}</p>
+        <div className="grid gap-3 sm:grid-cols-4">
+          {(
+            [
+              ['maxSubQuestions', 2, 10],
+              ['maxSearches', 1, 100],
+              ['maxPages', 1, 150],
+              ['gapRounds', 0, 3],
+            ] as const
+          ).map(([key, min, max]) => (
+            <label key={key} className="block text-sm">
+              <span className="mb-1 block">{t(`admin.research_${key}`)}</span>
+              <input
+                type="number"
+                min={min}
+                max={max}
+                className="w-full rounded border border-border bg-background px-2 py-1"
+                value={draft.research[key]}
+                onChange={(e) => set('research', { ...draft.research, [key]: Math.min(max, Math.max(min, Math.round(Number(e.target.value)) || min)) })}
+                data-testid={`research-${key}`}
+              />
+            </label>
+          ))}
+        </div>
+      </Card>
+
       <Card title={t('admin.code')}>
         <CodeSettings value={draft.code} onChange={(code) => set('code', code)} />
       </Card>

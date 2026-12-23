@@ -41,7 +41,7 @@ export type RunEvent =
   /** The model saved, changed or forgot a memory (undoable from the reply). */
   | { type: 'message.memory'; messageId: string; change: MemoryChangeView }
   /** An agent task's plan changed: the reply's todo part is replaced. */
-  | { type: 'message.todo'; messageId: string; items: TodoItem[] }
+  | { type: 'message.todo'; messageId: string; items: TodoItem[]; kind?: 'research' }
   /** Suggested next questions, after the reply is complete. */
   | { type: 'message.followups'; messageId: string; followUps: string[] }
   | {
@@ -60,7 +60,7 @@ export type RunEvent =
        * sources: a knowledge, reference or web search note; sources_failed: they couldn't be loaded;
        * history_compacted: earlier turns were summarized to fit.
        */
-      code: 'history_trimmed' | 'history_compacted' | 'context_trimmed' | 'context_overflow' | 'sources' | 'sources_failed' | 'pdf_text_only';
+      code: 'history_trimmed' | 'history_compacted' | 'context_trimmed' | 'context_overflow' | 'sources' | 'sources_failed' | 'pdf_text_only' | 'research_no_sources';
       message: string;
     }
   | { type: 'chat.updated'; chatId: string; title?: string }

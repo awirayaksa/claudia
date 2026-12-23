@@ -420,7 +420,13 @@
     "artifactsPublish": "Publishing artifacts to a link",
     "artifactsPublic": "Anyone with the link",
     "artifactsOrg": "Signed-in users only",
-    "artifactsOff": "Off"
+    "artifactsOff": "Off",
+    "research": "Research",
+    "researchHelp": "The budget of one Research run. It needs web search (Admin → Knowledge); who may use it is a permission.",
+    "research_maxSubQuestions": "Sub-questions",
+    "research_maxSearches": "Searches",
+    "research_maxPages": "Pages read",
+    "research_gapRounds": "Rounds of filling gaps"
   },
   "notFound": {
     "title": "Page not found",
@@ -524,7 +530,8 @@
       "features.voice": "Use voice input and read-aloud",
       "features.notes": "Notes",
       "features.schedules": "Scheduled prompts",
-      "features.agent": "Run agent tasks"
+      "features.agent": "Run agent tasks",
+      "features.research": "Use Research (many searches and a long report)"
     },
     "caps": {
       "tokensPerDay": "Tokens per day",
@@ -1388,5 +1395,10 @@
     "nothing": "This server offers no resources or prompts.",
     "back": "Back",
     "use": "Use"
+  },
+  "research": {
+    "toggle": "Research",
+    "toggleHelp": "Research this in depth: plan, search and read many sources, then write a long report with citations (takes a few minutes)",
+    "progress": "Research"
   }
 }

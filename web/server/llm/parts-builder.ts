@@ -24,10 +24,11 @@ export class PartsBuilder {
   }
 
   /** An agent task's plan: one todo part per reply, replaced in place (added first, so it shows above the work). */
-  setTodo(items: PartOf<'todo'>['items']): void {
+  setTodo(items: PartOf<'todo'>['items'], kind?: 'research'): void {
     const i = this.parts.findIndex((p) => p.type === 'todo');
-    if (i >= 0) this.parts[i] = { type: 'todo', items };
-    else this.parts.unshift({ type: 'todo', items });
+    const part = { type: 'todo' as const, items, ...(kind ? { kind } : {}) };
+    if (i >= 0) this.parts[i] = part;
+    else this.parts.unshift(part);
     this.dirty = true;
   }
 

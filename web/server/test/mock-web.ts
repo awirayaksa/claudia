@@ -13,6 +13,8 @@ export interface MockWeb {
   reranks: Array<{ query: string; documents: string[] }>;
   /** Text the reranker ranks first. */
   preferred: string;
+  /** The pages a search returns (paths), when set; else all of them. */
+  results?: (query: string) => string[];
   close(): Promise<void>;
 }
 
@@ -21,6 +23,7 @@ export async function startMockWeb(): Promise<MockWeb> {
   const searches: string[] = [];
   const reranks: MockWeb['reranks'] = [];
   const state = { preferred: '' };
+  const api: { results?: (query: string) => string[] } = {};
   let base = '';
 
   const server = http.createServer(async (req, res) => {
@@ -34,7 +37,7 @@ export async function startMockWeb(): Promise<MockWeb> {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(
         JSON.stringify({
-          results: [...pages.keys()].map((p) => ({ url: `${base}${p}`, title: pages.get(p)!.title, content: `Snippet of ${pages.get(p)!.title}` })),
+          results: (api.results?.(q) ?? [...pages.keys()]).filter((p) => pages.has(p)).map((p) => ({ url: `${base}${p}`, title: pages.get(p)!.title, content: `Snippet of ${pages.get(p)!.title}` })),
         })
       );
     }
@@ -75,6 +78,12 @@ export async function startMockWeb(): Promise<MockWeb> {
     },
     set preferred(v: string) {
       state.preferred = v;
+    },
+    get results() {
+      return api.results;
+    },
+    set results(fn: ((query: string) => string[]) | undefined) {
+      api.results = fn;
     },
     close: () =>
       new Promise((r) => {

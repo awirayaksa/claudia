@@ -28,7 +28,7 @@ export interface MockOpenAI {
   /** Headers of every request received (model listings included). */
   headers: http.IncomingHttpHeaders[];
   /** Turns used by non-streaming calls (titles); defaults to a fixed title. */
-  completions: Array<{ content: string }>;
+  completions: Array<{ content: string; usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number } }>;
   /** Bodies of POST /embeddings (answered with hashEmbed vectors; "hash-<n>" models give n dimensions). */
   embeddingCalls: any[];
   /** Bodies of POST /images/generations (answered with a 1×1 PNG). */
@@ -49,7 +49,7 @@ export async function startMockOpenAI(models: MockModel[] = ['gpt-test', 'gpt-ot
   const queue: MockTurn[] = [];
   const requests: any[] = [];
   const headers: http.IncomingHttpHeaders[] = [];
-  const completions: Array<{ content: string }> = [];
+  const completions: MockOpenAI['completions'] = [];
   const embeddingCalls: any[] = [];
   const imageCalls: any[] = [];
   const audioCalls: any[] = [];
@@ -105,7 +105,8 @@ export async function startMockOpenAI(models: MockModel[] = ['gpt-test', 'gpt-ot
     requests.push(json);
 
     if (!json.stream) {
-      const content = completions.shift()?.content ?? 'Mock Title';
+      const next = completions.shift();
+      const content = next?.content ?? 'Mock Title';
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(
         JSON.stringify({
@@ -114,6 +115,7 @@ export async function startMockOpenAI(models: MockModel[] = ['gpt-test', 'gpt-ot
           created: 0,
           model: json.model,
           choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
+          ...(next?.usage ? { usage: next.usage } : {}),
         })
       );
     }

@@ -59,6 +59,8 @@ const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
 export interface MessageMeta {
   /** User nodes: the models asked at once (more than one → shown side by side). */
   models?: string[];
+  /** User nodes: a Research run (regenerations research again). */
+  research?: boolean;
   /** User nodes: the `/skill` invoked, so a regeneration uses it again. */
   skill?: { id: string; args: string };
   /** Assistant nodes: suggested next questions. */

@@ -208,6 +208,15 @@ Phase 4 (knowledge and search):
 - **Web search** (the globe above the message box): SearXNG, Brave, Tavily,
   Google Programmable Search or DuckDuckGo, with the result pages read and
   cited. A SearXNG container is included (`docker compose --profile search`).
+- **Research** (the magnifier above the message box, when web search is set
+  up): the model plans sub-questions, then searches and reads for them in
+  parallel, takes notes with the sources' numbers, searches again where
+  evidence is missing, and writes a long report with `[n]` citations as a
+  Markdown document (open it in the panel to read or export it). Progress
+  shows as a checklist on the reply, survives a reload, and Stop ends it.
+  Admin → Settings → Research sets the budget (sub-questions, searches,
+  pages, gap rounds); the `features.research` permission decides who may
+  use it.
 - **Memory by relevance:** with embeddings on and many memories, only the
   ones closest to the message are sent.
 - **Admin → Knowledge:** the embedding engine (OpenAI-compatible, Ollama, or

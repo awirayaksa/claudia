@@ -58,6 +58,7 @@ const PERMISSION_MESSAGES: Partial<Record<PermissionKey, string>> = {
   'features.image_gen': 'You are not allowed to generate images.',
   'features.voice': 'You are not allowed to use voice input or read-aloud.',
   'features.agent': 'You are not allowed to run agent tasks.',
+  'features.research': 'You are not allowed to use Research.',
 };
 
 export class AccessService {
