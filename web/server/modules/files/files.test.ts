@@ -32,7 +32,10 @@ describe('files', () => {
     expect(start.statusCode).toBe(202);
     await f.readRun(f.admin, start.json().runId);
 
-    const content = f.mock.requests.find((r) => r.stream)!.messages.at(-1).content as string;
+    // The PDF's pages go along as images (pdf-vision.test.ts); the text is the first part
+    const parts = f.mock.requests.find((r) => r.stream)!.messages.at(-1).content as Array<{ type: string; text?: string }>;
+    expect(parts.filter((p) => p.type === 'image_url').length).toBeGreaterThan(0);
+    const content = parts.find((p) => p.type === 'text')!.text!;
     expect(content.startsWith('Summarize these\n\n<attachment name="report.pdf">')).toBe(true);
     expect(content).toContain('Revenue grew');
     expect(content).toContain('<attachment name="memo.docx">\nShip on Friday');
