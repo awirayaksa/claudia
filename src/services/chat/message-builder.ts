@@ -133,7 +133,13 @@ export function buildAPIMessage(msg: Message): ChatMessage {
 /** How a stored file is shown to the model. */
 export type ResolvedFile =
   | { kind: 'image'; url: string }
-  | { kind: 'text'; text: string; truncated?: boolean };
+  | { kind: 'text'; text: string; truncated?: boolean }
+  /**
+   * A document the model gets as text and as page images (PDFs, for models
+   * that read pictures: charts, scans, layout). `totalPages` may be more than
+   * the pages sent.
+   */
+  | { kind: 'document'; text: string; truncated?: boolean; pages: string[]; totalPages: number };
 
 export interface ToOpenAIOptions {
   /**
@@ -166,7 +172,14 @@ function userMessage(node: MessageNode, opts: ToOpenAIOptions): ChatMessage {
     const resolved = opts.resolveFile?.(part);
     if (!resolved) continue;
     if (resolved.kind === 'image') images.push(resolved.url);
-    else blocks.push(attachmentBlock(part.name, resolved.text, resolved.truncated));
+    else if (resolved.kind === 'document' && resolved.pages.length > 0) {
+      const shown =
+        resolved.pages.length < resolved.totalPages
+          ? `\n[Pages 1–${resolved.pages.length} of ${resolved.totalPages} follow as images.]`
+          : `\n[Its ${resolved.totalPages === 1 ? 'page follows' : `${resolved.totalPages} pages follow`} as images.]`;
+      blocks.push(attachmentBlock(part.name, resolved.text || '(No text layer: a scan. Read the page images.)', resolved.truncated) + shown);
+      images.push(...resolved.pages);
+    } else blocks.push(attachmentBlock(part.name, resolved.text, resolved.truncated));
   }
   const fullText = [text, ...blocks].filter(Boolean).join('\n\n');
   return { role: 'user', content: contentWithImages(fullText, images) };

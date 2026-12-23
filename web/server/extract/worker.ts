@@ -2,7 +2,7 @@
  * Extraction worker (one per thread in the pool). Receives a task, parses,
  * returns plain data. Runs with a heap limit; the pool kills it on timeout.
  */
-import { parseDocx, parseHtml, parsePdf, parsePptx, parseXlsx, renderDot, svgToPng } from './parsers';
+import { parseDocx, parseHtml, parsePdf, parsePptx, parseXlsx, renderDot, renderPdfPages, svgToPng } from './parsers';
 import { markdownToPdfInProcess, type PdfOptions } from '../../../electron/services/builtin-mcp/pdf-render';
 
 export type ExtractTask =
@@ -11,6 +11,7 @@ export type ExtractTask =
   | { op: 'dot'; source: string; engine: string }
   | { op: 'png'; svg: string; scale: number }
   | { op: 'mdpdf'; markdown: string; options: PdfOptions; images: Record<string, string> }
+  | { op: 'pdfpages'; data: Uint8Array; maxPages: number; maxWidth: number }
   /** Test hook: spin forever (timeout tests). */
   | { op: 'spin' };
 
@@ -34,6 +35,8 @@ export default async function run(task: ExtractTask): Promise<unknown> {
       return renderDot(task.source, task.engine);
     case 'png':
       return svgToPng(task.svg, task.scale);
+    case 'pdfpages':
+      return renderPdfPages(toBuffer(task.data), task.maxPages, task.maxWidth);
     case 'mdpdf':
       return new Uint8Array(await markdownToPdfInProcess(task.markdown, task.options, task.images));
     case 'spin':

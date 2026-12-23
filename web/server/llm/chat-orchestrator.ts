@@ -207,6 +207,19 @@ interface RunPlan {
   targets: Array<{ assistantId: string; model: ResolvedModel }>;
 }
 
+/** File options that give documents as text only (for models that can't read images). */
+export function textOnlyDocuments(opts: ToOpenAIOptions): ToOpenAIOptions {
+  const resolve = opts.resolveFile;
+  if (!resolve) return opts;
+  return {
+    ...opts,
+    resolveFile: (part) => {
+      const r = resolve(part);
+      return r?.kind === 'document' ? { kind: 'text', text: r.text || '(This PDF has no text layer: it is a scan.)', truncated: r.truncated } : r;
+    },
+  };
+}
+
 /** What continuing a cut-off reply sends after the conversation. */
 export function continuationMessages(reply: MessageNode, prefill: boolean): ChatMessage[] {
   const rounds = toOpenAIMessages([{ ...reply, status: 'completed' }]);
@@ -669,13 +682,27 @@ export class ChatOrchestrator {
     const frequencyPenalty = chat.params.frequencyPenalty ?? model.frequencyPenalty;
     const presencePenalty = chat.params.presencePenalty ?? model.presencePenalty;
 
+    // PDFs go as text and page images, unless this connection's models can't read images
+    const seesImages = !target.connection.quirks.noVision;
+    const fileOpts = seesImages ? opts.fileOpts : textOnlyDocuments(opts.fileOpts);
+    if (!seesImages && opts.fileOpts.resolveFile) {
+      const pdfs = plan.userNode.parts.filter((p) => p.type === 'file' && opts.fileOpts.resolveFile!(p)?.kind === 'document');
+      if (pdfs.length > 0) {
+        runs.emit(run, {
+          type: 'run.notice',
+          code: 'pdf_text_only',
+          message: `${target.model.name} can't read images, so it gets only the text of ${pdfs.length === 1 ? 'the PDF' : 'the PDFs'} (no charts, scans or layout).`,
+        });
+      }
+    }
+
     const budget = fitToContext({
       model: target.providerModelId,
       contextWindow: target.model.contextLength,
       outputReserve: this.outputReserve(plan, target, opts.prefs),
       system: opts.system,
-      history: toOpenAIMessages(opts.history, opts.fileOpts),
-      current: toOpenAIMessages([plan.userNode], opts.fileOpts),
+      history: toOpenAIMessages(opts.history, fileOpts),
+      current: toOpenAIMessages([plan.userNode], fileOpts),
     });
     if (opts.reportTrim) {
       if (budget.overflow) {
@@ -722,8 +749,8 @@ export class ChatOrchestrator {
     // Pictures tools return during this reply, as data URLs (stored files too)
     const newImages = new Map<string, string>();
     const turnOpts: ToOpenAIOptions = {
-      ...opts.fileOpts,
-      resolveToolImage: (img) => newImages.get(img.fileId) ?? opts.fileOpts.resolveToolImage?.(img) ?? null,
+      ...fileOpts,
+      resolveToolImage: (img) => newImages.get(img.fileId) ?? fileOpts.resolveToolImage?.(img) ?? null,
     };
     // The model reads images unless its connection says otherwise or the provider refused them
     let vision = !target.connection.quirks.noVision;
@@ -1096,8 +1123,10 @@ export class ChatOrchestrator {
     const toolResultChars = (call: PartOf<'tool_call'>) => (call.serverId === BROWSER_BUILTIN_ID ? BROWSER_RESULT_CHARS : TOOL_RESULT_MAX_CHARS);
     if ((ids.length === 0 && imageIds.length === 0) || !this.deps.files) return { toolResultChars };
     const resolved = new Map<string, ResolvedFile>();
+    const attached = new Set(ids);
     for (const row of await this.deps.files.ownedByIds(user.id, [...new Set([...ids, ...imageIds])])) {
-      const view = await this.deps.files.forModel(row).catch(() => null);
+      // Attached PDFs come with their pages as images (models that can't see get the text only)
+      const view = await this.deps.files.forModel(row, { pages: attached.has(row.id) }).catch(() => null);
       if (view) resolved.set(row.id, view);
     }
     return {
