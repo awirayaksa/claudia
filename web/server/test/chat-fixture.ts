@@ -5,6 +5,7 @@ import { startMockOpenAI, type MockModel } from './mock-openai';
 import type { AppDeps } from '../app';
 import type { RunEventEnvelope } from '../../shared/run-events';
 import { VISUAL_EXPLANATIONS_PROMPT } from '../../../src/utils/visual-explanations';
+import { ARTIFACTS_PROMPT } from '../../../src/utils/artifacts';
 
 /**
  * An app with an admin, a connection to the mock OpenAI endpoint and a
@@ -112,5 +113,5 @@ export type ChatFixture = Awaited<ReturnType<typeof chatFixture>>;
 
 export const types = (events: RunEventEnvelope[]) => events.map((e) => e.event.type);
 
-/** The diagram guidance, sent first unless a user turns visual explanations off. */
-export const DIAGRAMS = { role: 'system', content: VISUAL_EXPLANATIONS_PROMPT } as const;
+/** The diagram, chart and artifact guidance, sent first unless a user turns visual explanations off. */
+export const DIAGRAMS = { role: 'system', content: `${VISUAL_EXPLANATIONS_PROMPT}\n\n${ARTIFACTS_PROMPT}` } as const;
