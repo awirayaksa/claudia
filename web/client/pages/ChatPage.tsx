@@ -48,7 +48,7 @@ import { useResumeActiveRuns, useRunFollower } from '../chat/useRunFollower';
 import { enabledServerIds } from '../chat/useMcpSync';
 import { MessageTurns } from '../chat/MessageTurns';
 import { ChatHeader } from '../chat/ChatHeader';
-import { CloseIcon, CodeIcon, FolderIcon, GlobeIcon, ImageIcon, PlusIcon, HistoryIcon, TaskIcon } from '../components/icons';
+import { CloseIcon, CodeIcon, FolderIcon, GlobeIcon, ImageIcon, PlusIcon, HistoryIcon, ResearchIcon, TaskIcon } from '../components/icons';
 import { TaskFolderPicker } from '../chat/TaskFolderPicker';
 import { askToNotify } from '../chat/task-notify';
 import { PromptVariablesForm } from '../workspace/PromptForm';
@@ -139,6 +139,9 @@ export function ChatPage() {
       : []),
     ...(session?.features?.codeInterpreter && permissions?.['features.code']
       ? [{ id: 'code', label: t('tools.code'), help: t('tools.codeHelp'), on: !!features.code, icon: <CodeIcon />, onChange: toggle('code') }]
+      : []),
+    ...(session?.features?.webSearch && permissions?.['features.research']
+      ? [{ id: 'research', label: t('research.toggle'), help: t('research.toggleHelp'), on: !!features.research, icon: <ResearchIcon />, onChange: toggle('research') }]
       : []),
     { id: 'past-chats', label: t('tools.pastChats'), help: t('tools.pastChatsHelp'), on: !!features.pastChats, icon: <HistoryIcon />, onChange: toggle('pastChats') },
     ...(session?.features?.imageGen && permissions?.['features.image_gen']
@@ -650,6 +653,7 @@ export function ChatPage() {
         />
         {artifact && openArtifact && (
           <ArtifactPanel
+            chatId={chat?.temporary ? undefined : chat?.id}
             entry={openArtifact}
             version={Math.min(artifact.version, openArtifact.versions.length)}
             onVersion={(version) => setArtifact({ key: artifact.key, version })}

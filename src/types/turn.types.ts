@@ -66,8 +66,8 @@ export type MessagePart =
   | { type: 'citation'; index: number; source: CitationSource }
   /** A file a tool wrote in the user's workspace (web), by its path there ("reports/q3.md"). */
   | { type: 'workspace_file'; path: string; size?: number }
-  /** Web, agent tasks: the plan as a checklist; one per reply, replaced as the model updates it. */
-  | { type: 'todo'; items: TodoItem[] };
+  /** Web, agent tasks: the plan as a checklist; one per reply, replaced as the model updates it. Research: its progress. */
+  | { type: 'todo'; items: TodoItem[]; kind?: 'research' };
 
 export type MessagePartType = MessagePart['type'];
 export type PartOf<T extends MessagePartType> = Extract<MessagePart, { type: T }>;

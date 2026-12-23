@@ -10,3 +10,4 @@ export * from './extensions';
 export * from './admin';
 export * from './collab';
 export * from './integrations';
+export * from './artifacts';

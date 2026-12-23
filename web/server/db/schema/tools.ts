@@ -1,4 +1,4 @@
-import { boolean, index, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { users } from './identity';
 
 export type McpTransport = 'stdio' | 'streamable-http' | 'sse';
@@ -67,8 +67,26 @@ export const prompts = pgTable(
     /** 'system': a skill, sent as a system prompt; 'insert': text put into the input (Phase 3). */
     mode: text('mode').$type<'system' | 'insert'>().notNull().default('system'),
     builtin: boolean('builtin').notNull().default(false),
+    /** Skills: offered to the model by name and description, loaded when a task matches (else only by /command). */
+    autoLoad: boolean('auto_load').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [unique('prompts_owner_command_unique').on(t.ownerId, t.command).nullsNotDistinct()]
+);
+
+/** Files of a skill package (scripts/, references/, assets/…), kept in storage. */
+export const skillFiles = pgTable(
+  'skill_files',
+  {
+    id: uuid('id').primaryKey(),
+    skillId: uuid('skill_id')
+      .notNull()
+      .references(() => prompts.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    size: integer('size').notNull(),
+    storageKey: text('storage_key').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('skill_files_path_unique').on(t.skillId, t.path)]
 );

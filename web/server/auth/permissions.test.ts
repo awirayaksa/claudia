@@ -109,6 +109,7 @@ const attempts: Record<PermissionKey, (c: TestClient) => Promise<number>> = {
     expect((await admin.patch('/api/admin/settings/agent', { enabled: true, maxSteps: 5, maxMinutes: 5, maxTokens: 100_000 })).statusCode).toBe(200);
     return completion(c, { agent: true });
   },
+  'features.research': async (c) => completion(c, { research: true }),
 };
 
 async function completion(c: TestClient, features: Record<string, boolean>): Promise<number> {

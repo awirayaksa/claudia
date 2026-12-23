@@ -31,7 +31,7 @@ import { VISUAL_EXPLANATIONS_PROMPT } from '../../../src/utils/visual-explanatio
 import { ARTIFACTS_PROMPT } from '../../../src/utils/artifacts';
 import type { ChatCompletionRequest, ChatMessage, RequestOptions } from '../../../src/types/api.types';
 import type { ToolCall } from '../../../src/types/message.types';
-import type { MessageNode, MessagePart, PartOf, ToolImage } from '../../../src/types/turn.types';
+import type { MessageNode, MessagePart, PartOf, TodoItem, ToolImage } from '../../../src/types/turn.types';
 import type { MessageUsage } from '../../../src/types/statistics.types';
 import type { StreamEndReason } from '../../../src/services/api/sse-parser';
 import type { CompletionRequest, CompletionResponse } from '../../shared/chats';
@@ -43,6 +43,8 @@ import { NO_TOOLS, type RunToolset } from './tools';
 import { fallbackTitle, generateFollowUps, generateTitle } from './tasks';
 import type { FileService } from '../modules/files/service';
 import type { SkillService } from '../modules/skills/service';
+import { SKILL_TOOL_NAMES, SKILL_TOOLS, runSkillTool, skillsPrompt } from '../modules/skills/skill-tools';
+import { reportPrompt, research, type ResearchResult } from './research';
 import type { UsageService } from '../modules/usage/service';
 import type { MemoryStore } from '../modules/memories/store';
 import type { FolderService } from '../modules/chats/folders';
@@ -203,6 +205,8 @@ interface RunPlan {
   style: { id: string; name: string; instructions: string } | null;
   /** The model may search the user's earlier chats. */
   pastChats: boolean;
+  /** Research mode: plan, search and read, then write a cited report. */
+  research: boolean;
   /** An agent task: its folder (relative to the workspace, and absolute) and budget. */
   agent: { folder: string; workspace: string; budget: AgentBudget } | null;
   targets: Array<{ assistantId: string; model: ResolvedModel }>;
@@ -324,6 +328,14 @@ export class ChatOrchestrator {
     if (imageGen) await this.checkImageGen(user);
     const pastChats = existing ? !!existing.meta?.pastChats : req.features.pastChats === true;
     await this.checkRefs(user, refs, webSearch);
+    // Research: web search must be set up, and the user allowed to (one model; not with a task)
+    const research = !continuing && (existing ? !!existing.meta?.research : req.features.research === true) && !(existing ? existing.meta?.agent : req.features.agent);
+    if (research) {
+      if (!this.deps.access || !this.deps.sources || !this.deps.rag) throw badRequest('Research is not available here.', 'research_unavailable');
+      await this.deps.access.require(user, 'features.research');
+      if ((await this.deps.rag.settings()).webSearch.engine === 'none') throw badRequest('Research needs web search, which is not set up on this server.', 'web_search_off');
+      if (modelIds.length > 1 || arena) throw badRequest('Research runs with one model at a time.', 'research_one_model');
+    }
     // An agent task: one model, in a folder of the workspace (a regeneration keeps the turn's)
     const agentOn = existing ? !!existing.meta?.agent : req.features.agent === true;
     const agent = agentOn ? await this.prepareAgent(user, chat, req, existing?.meta?.agent?.folder ?? null, modelIds.length, !!arena) : null;
@@ -360,6 +372,7 @@ export class ChatOrchestrator {
           ...(imageGen ? { imageGen: true } : {}),
           ...(style ? { style: style.id } : {}),
           ...(pastChats ? { pastChats: true } : {}),
+          ...(research ? { research: true } : {}),
           ...(agent ? { agent: { folder: agent.folder } } : {}),
         };
         userNode = {
@@ -466,13 +479,14 @@ export class ChatOrchestrator {
         skillPrompt,
         targets,
         refs,
-        webSearch,
+        webSearch: webSearch && !research,
         code,
         codeEngine,
         imageGen,
         continueNode,
         style,
         pastChats,
+        research,
         agent,
       };
       void withSpan('claudia.run', { 'claudia.run_id': run.id, 'claudia.chat_id': chat.id, 'enduser.id': user.id }, () => this.execute(plan)).catch((err) => {
@@ -531,6 +545,9 @@ export class ChatOrchestrator {
     }
     // Like the desktop: the skill follows the global prompt
     if (plan.skillPrompt) after.push({ role: 'system', content: plan.skillPrompt });
+    // Skills the model loads by itself when a task matches (names and descriptions only)
+    const autoSkills = this.deps.skills ? await this.deps.skills.autoSkills(user.id).catch(() => []) : [];
+    if (autoSkills.length) after.push({ role: 'system', content: skillsPrompt(autoSkills) });
     for (const f of folders) {
       if (f.systemPrompt?.trim()) after.push(sys(f.systemPrompt));
     }
@@ -587,6 +604,7 @@ export class ChatOrchestrator {
             history,
             prefs,
             memory: memoryTools ? { folderIds, sensitive: userSettings.memory?.sensitive === true } : null,
+            skills: autoSkills.length > 0,
             toolset,
             fileOpts,
             // The browser keeps one session per chat; replies side by side don't share one
@@ -639,6 +657,8 @@ export class ChatOrchestrator {
       prefs: Record<string, any>;
       /** The memory tools are offered (with what they need). */
       memory: { folderIds: string[]; sensitive: boolean } | null;
+      /** load_skill and read_skill_file are offered. */
+      skills: boolean;
       toolset: RunToolset;
       fileOpts: ToOpenAIOptions;
       sessionKey: string;
@@ -663,12 +683,21 @@ export class ChatOrchestrator {
     const limits = await settings.get('limits');
     const signal = run.controller.signal;
     const started = Date.now();
+    // Research: search and read first, then the model writes the report from the notes
+    const researched = plan.research && !continued ? await this.researchPhase(plan, assistantId, target, builder, opts.citations) : null;
+    if (researched) opts = { ...opts, system: [...opts.system, { role: 'system', content: reportPrompt(researched) }] };
     // The reply's total (both parts of a continued one); this run's own for the usage records
     let usage: MessageUsage | undefined = continued?.usage;
     let runUsage: MessageUsage | undefined;
     let status: RunStatus = 'completed';
     let error: string | undefined;
     let lastReason: string | undefined;
+    // What the research's own calls used counts toward the reply
+    if (researched?.usage) {
+      usage = addUsage(usage, researched.usage);
+      runUsage = addUsage(runUsage, researched.usage);
+      runs.emit(run, { type: 'message.usage', messageId: assistantId, usage });
+    }
 
     // Request, then chat, then custom model, then the user's preferences
     const model = target.custom?.params ?? {};
@@ -762,19 +791,21 @@ export class ChatOrchestrator {
     };
 
     try {
-      const tools = [
+      const tools = plan.research ? [] : [
         ...opts.toolset.definitions.filter((d) => !isScreenshotTool(d.function.name) || (vision && browserSettings.screenshots)),
         ...(plan.agent ? [TODO_TOOL] : []),
         ...(plan.codeEngine === 'browser' ? [CODE_TOOL] : plan.codeEngine === 'server' ? [plan.agent ? RUN_CODE_TASK_TOOL : RUN_CODE_TOOL] : []),
         ...(plan.imageGen ? [IMAGE_TOOL] : []),
         ...(opts.memory ? memoryToolDefinitions(!!chat.folderId) : []),
         ...(plan.pastChats ? CHAT_SEARCH_TOOLS : []),
+        ...(opts.skills ? SKILL_TOOLS : []),
       ];
+      const isSkillTool = (name: string) => opts.skills && SKILL_TOOL_NAMES.has(name);
       const isChatSearch = (name: string) => plan.pastChats && CHAT_SEARCH_TOOL_NAMES.has(name);
       const isMemoryTool = (name: string) => !!opts.memory && MEMORY_TOOL_NAMES.has(name);
       const isTodo = (name: string) => !!plan.agent && name === TODO_TOOL_NAME;
       const onServer = (name: string) =>
-        (plan.imageGen && name === IMAGE_TOOL_NAME) || isMemoryTool(name) || isServerCode(name) || isChatSearch(name) || isTodo(name);
+        (plan.imageGen && name === IMAGE_TOOL_NAME) || isMemoryTool(name) || isServerCode(name) || isChatSearch(name) || isTodo(name) || isSkillTool(name);
       const inBrowser = (name: string) => plan.codeEngine === 'browser' && CLIENT_TOOL_NAMES.has(name);
       const isServerCode = (name: string) => plan.codeEngine === 'server' && name === RUN_CODE_TOOL_NAME;
       const firstTurnOnly = opts.toolset.firstTurnOnly || !!target.connection.quirks.toolsFirstTurnOnly;
@@ -923,6 +954,8 @@ export class ChatOrchestrator {
                   ? this.todoTool(plan, assistantId, call, builder)
                 : isChatSearch(call.function.name)
                   ? await this.searchChats(plan, assistantId, call, builder)
+                : isSkillTool(call.function.name)
+                  ? await this.skillTool(plan, call)
                 : isServerCode(call.function.name)
                   ? await this.runServerCode(plan, assistantId, call, signal)
                   : isMemoryTool(call.function.name)
@@ -1196,6 +1229,66 @@ export class ChatOrchestrator {
         result: { type: 'tool_result', callId: call.id, content: JSON.stringify({ error: err instanceof Error ? err.message : String(err) }), isError: true },
       };
     }
+  }
+
+  /**
+   * Research before the report: plan, search, read and take notes, showing
+   * progress as a checklist on the reply. The sources become its citations.
+   */
+  private async researchPhase(
+    plan: RunPlan,
+    messageId: string,
+    target: ResolvedModel,
+    builder: PartsBuilder,
+    citations: Array<PartOf<'citation'>>
+  ): Promise<(ResearchResult & { usage?: MessageUsage }) | null> {
+    const { runs, db, settings } = this.deps;
+    let used: MessageUsage | undefined;
+    const question = plan.userNode.parts.map((p) => (p.type === 'text' ? p.text : '')).join('').trim();
+    if (!question || !this.deps.sources) return null;
+    const sources = this.deps.sources;
+    let saved = 0;
+    const progress = (items: TodoItem[]) => {
+      builder.setTodo(items, 'research');
+      runs.emit(plan.run, { type: 'message.todo', messageId, items, kind: 'research' });
+      // Kept on the reply every few seconds, so a reload shows it
+      if (Date.now() - saved > 2000) {
+        saved = Date.now();
+        void db.update(messages).set({ parts: builder.parts, updatedAt: new Date() }).where(eq(messages.id, messageId)).catch(() => {});
+      }
+    };
+    const result = await research(question, await settings.get('research'), {
+      complete: async (system, user, maxTokens) => {
+        const res = await target.provider.chatCompletion(
+          { model: target.providerModelId, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], stream: false, max_tokens: maxTokens, temperature: 0.2 },
+          { sessionId: plan.chat.id }
+        );
+        if (res.usage) used = addUsage(used, res.usage);
+        const content = res.choices[0]?.message?.content;
+        return typeof content === 'string' ? content : '';
+      },
+      search: (q) => sources.search(q),
+      read: (url, q, max) => sources.readPage(url, q, max),
+      signal: plan.run.controller.signal,
+      progress,
+      firstIndex: citations.reduce((n, c) => Math.max(n, c.index), 0) + 1,
+    });
+    for (const s of result.sources) builder.add({ type: 'citation', index: s.index, source: s.source });
+    const all = builder.parts.flatMap((p) => (p.type === 'citation' ? [{ index: p.index, source: p.source }] : []));
+    if (all.length) runs.emit(plan.run, { type: 'message.citations', messageId, citations: all });
+    if (!result.sources.length) {
+      runs.emit(plan.run, { type: 'run.notice', code: 'research_no_sources', message: 'The research found no sources; the report is written from what the model knows.' });
+    }
+    return { ...result, usage: used };
+  }
+
+  /** load_skill / read_skill_file, as the user. */
+  private async skillTool(plan: RunPlan, call: ToolCall): Promise<ToolExecution> {
+    const { content, isError } = await runSkillTool(this.deps.skills!, plan.user.id, call).catch((err) => ({
+      content: JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
+      isError: true,
+    }));
+    return { serverId: 'claudia', tool: call.function.name, result: { type: 'tool_result', callId: call.id, content, ...(isError ? { isError: true } : {}) } };
   }
 
   /** A memory tool call, as the user; a change shows as a chip under the reply. */

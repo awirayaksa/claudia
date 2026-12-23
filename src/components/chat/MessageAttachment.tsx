@@ -1,11 +1,18 @@
+import { useState } from 'react';
 import { Attachment } from '../../types/message.types';
+import { AttachmentPreview, canPreview } from './AttachmentPreview';
+import { useT } from '../../i18n';
 
 interface MessageAttachmentProps {
   attachment: Attachment;
 }
 
 export function MessageAttachment({ attachment }: MessageAttachmentProps) {
+  const t = useT();
   const isImage = attachment.type === 'image';
+  const [open, setOpen] = useState(false);
+  const previewable = canPreview(attachment);
+  const preview = open ? <AttachmentPreview attachment={attachment} onClose={() => setOpen(false)} /> : null;
 
   const formatFileSize = (bytes: number): string => {
     if (bytes < 1024) return `${bytes} B`;
@@ -18,14 +25,17 @@ export function MessageAttachment({ attachment }: MessageAttachmentProps) {
   if (isImage && imageSrc) {
     return (
       <div className="mt-2 rounded overflow-hidden border border-border">
-        <img
-          src={imageSrc}
-          alt={attachment.name}
-          className="max-w-full max-h-64 object-contain"
-        />
+        <button type="button" className="block cursor-zoom-in" onClick={() => setOpen(true)} title={t('preview.open', 'Open preview')}>
+          <img
+            src={imageSrc}
+            alt={attachment.name}
+            className="max-w-full max-h-64 object-contain"
+          />
+        </button>
         <div className="bg-surface px-2 py-1 text-xs text-text-secondary">
           {attachment.name} • {formatFileSize(attachment.size)}
         </div>
+        {preview}
       </div>
     );
   }
@@ -45,14 +55,22 @@ export function MessageAttachment({ attachment }: MessageAttachmentProps) {
           d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
         />
       </svg>
-      <div className="flex-1 min-w-0">
+      <button
+        type="button"
+        className="flex-1 min-w-0 text-start disabled:cursor-default"
+        disabled={!previewable}
+        onClick={() => setOpen(true)}
+        title={previewable ? t('preview.open', 'Open preview') : undefined}
+        data-testid="attachment-open"
+      >
         <p className="text-sm font-medium text-text-primary truncate">
           {attachment.name}
         </p>
         <p className="text-xs text-text-secondary">
           {formatFileSize(attachment.size)}
         </p>
-      </div>
+      </button>
+      {preview}
       {attachment.url && (
         <a
           href={attachment.url}

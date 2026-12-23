@@ -41,6 +41,8 @@ export interface SessionResponse {
     agent: boolean;
     /** Google Drive / OneDrive can be connected. */
     cloudFiles: { google: boolean; microsoft: boolean };
+    /** Artifacts can be published to a link (for anyone, or signed-in users only); absent: off. */
+    artifactPublishing?: 'public' | 'org';
   };
   /** Two-factor sign-in of the signed-in user; `required` means they must turn it on first. */
   mfa: { enabled: boolean; required: boolean } | null;

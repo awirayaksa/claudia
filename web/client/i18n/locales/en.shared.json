@@ -156,6 +156,17 @@
     "visualExplanations": "Visual explanations",
     "visualExplanationsHelp": "Let the model illustrate explanations with diagrams (added before your system prompt)"
   },
+  "preview": {
+    "actualSize": "Actual size",
+    "download": "Download",
+    "fit": "Fit to window",
+    "loading": "Loading…",
+    "morePages": "Showing the first {{shown}} of {{total}} pages. Download the file for the rest.",
+    "none": "This file can't be previewed. Download it to open it.",
+    "open": "Open preview",
+    "page": "Page {{n}}",
+    "truncated": "The text was cut short; download the file for all of it."
+  },
   "reasoning": {
     "thinking": "Thinking…",
     "thoughtFor": "Thought for {{duration}}"
@@ -177,6 +188,9 @@
     "send": "Send"
   },
   "skills": {
+    "autoLoad": "Auto",
+    "autoLoadFor": "Load /{{id}} automatically",
+    "autoLoadHelp": "Claude loads this skill by itself when a task matches its description",
     "body": "Skill body",
     "bodyHintAfter": "where user args should be inserted",
     "bodyHintBefore": "use",
@@ -185,11 +199,17 @@
     "builtin": "Built-in",
     "description": "Description",
     "descriptionPlaceholder": "Short description shown in the autocomplete dropdown",
+    "export": "Export",
+    "fileCount": "{{count}} files",
     "hide": "Hide",
     "id": "ID",
     "idHint": "(slash command)",
     "idInvalid": "ID must start with a lowercase letter and contain only lowercase letters, digits, and hyphens.",
     "idRequired": "ID is required.",
+    "import": "Import",
+    "imported": "Imported /{{id}}.",
+    "importFailed": "The skill couldn't be imported.",
+    "importHelp": "Import a skill package: a .zip or .skill with a SKILL.md (name and description in its frontmatter, then the instructions) and any scripts/, references/ or assets/ files, or a single .md. Claude sees each skill’s description and loads the rest only when a task matches.",
     "invokeAfter": "in the chat input",
     "invokeBefore": "Invoke skills with",
     "name": "Name",
@@ -199,7 +219,10 @@
     "none": "No custom skills yet. Click \"New Skill\" to create one.",
     "noneWithFolder": "No custom skills yet. Click \"New Skill\" to create one, or add .md files to the skills folder.",
     "openFolder": "Open Skills Folder",
+    "replace": "Replace it",
     "save": "Save Skill",
+    "shared": "Shared with everyone",
+    "shareImport": "Share imported skills with everyone",
     "title": "Skills",
     "view": "View",
     "yours": "Your Skills"

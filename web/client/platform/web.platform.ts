@@ -4,6 +4,7 @@
  * "not available" in the usual `{ success: false, error }` shape.
  */
 import type {
+  FilePreview,
   ClaudiaPlatform,
   PlatformEvent,
   PlatformEventMap,
@@ -101,9 +102,19 @@ export function uploadFile(file: File, onProgress?: (percent: number) => void): 
       name: f.name,
       size: f.size,
       mimeType: f.mime,
+      url: `/api/files/${f.id}/content`,
       ...(f.textTruncated ? { textTruncated: true } : {}),
     };
   })();
+}
+
+const FILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** An uploaded file's preview from the server (PDF pages or extracted text). */
+export async function previewFile(attachment: Attachment): Promise<FilePreview | null> {
+  if (!FILE_ID.test(attachment.id)) return null;
+  const res = await apiFetch<{ preview: FilePreview | null }>(`/api/files/${attachment.id}/preview`);
+  return res.preview;
 }
 
 export function createWebPlatform(opts: WebPlatformOptions = {}): ClaudiaPlatform {
@@ -191,6 +202,27 @@ export function createWebPlatform(opts: WebPlatformOptions = {}): ClaudiaPlatfor
     create: (payload) => skillCall('', { method: 'POST', json: payload }),
     update: (payload) => skillCall(`/${encodeURIComponent(payload.id)}`, { method: 'PUT', json: payload }),
     delete: (id) => skillCall(`/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    importPackage: async (file, opts = {}) => {
+      const form = new FormData();
+      form.append('file', file, file.name);
+      const q = new URLSearchParams({ ...(opts.replace ? { replace: '1' } : {}), ...(opts.shared ? { shared: '1' } : {}) });
+      const res = await apiFetchRaw(`/api/skills/import${q.size ? `?${q}` : ''}`, { method: 'POST', body: form }).catch((err: Error) => err);
+      if (res instanceof Error) return { success: false, error: res.message };
+      if (!res.ok) {
+        const err = await toApiError(res);
+        return { success: false, error: err.message, code: err.code };
+      }
+      const result = (await res.json()) as SkillOperationResult;
+      const list = await apiFetch<SkillOperationResult>('/api/skills').catch(() => null);
+      if (list?.skills) events.emit('skill.changed', list.skills);
+      return result;
+    },
+    exportUrl: (id) => `/api/skills/${encodeURIComponent(id)}/export`,
+    setAutoLoad: (id, autoLoad) => skillCall(`/${encodeURIComponent(id)}`, { method: 'PATCH', json: { autoLoad } }),
+    canShare: async () => {
+      const s = await apiFetch<{ user: { role: string } | null }>('/api/auth/session').catch(() => null);
+      return s?.user?.role === 'admin';
+    },
   };
 
   /** Run a tool for an MCP-UI resource; destructive tools ask first. */
@@ -261,6 +293,7 @@ export function createWebPlatform(opts: WebPlatformOptions = {}): ClaudiaPlatfor
       // Images go to the server too: the model reads every attachment from there
       handlesImages: true,
       upload: uploadFile,
+      preview: previewFile,
     },
     events: { on: (event, cb) => events.on(event, cb) },
     uiSandbox: {

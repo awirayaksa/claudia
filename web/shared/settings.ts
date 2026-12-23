@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { DefaultCapsSchema, PermissionsSchema } from './access';
 import { Banner, ConversationLogSetting } from './admin';
 import { AzdoServersSetting } from './azdo';
+import { ArtifactPublishMode } from './artifacts';
 
 /**
  * Per-user settings: the desktop `settings` slice's appearance and
@@ -96,6 +97,15 @@ export const AppSettingsResponse = z.object({
   'audit.conversations': ConversationLogSetting,
   'auth.mfa': z.object({ require: z.enum(['off', 'admins', 'everyone']) }),
   arena: z.object({ enabled: z.boolean(), models: z.array(z.string()) }),
+  /** Publishing artifacts to a link: for anyone, signed-in users only, or off. */
+  artifacts: z.object({ publish: ArtifactPublishMode }),
+  /** Research mode's budget per run. */
+  research: z.object({
+    maxSubQuestions: z.number().int().min(2).max(10),
+    maxSearches: z.number().int().min(1).max(100),
+    maxPages: z.number().int().min(1).max(150),
+    gapRounds: z.number().int().min(0).max(3),
+  }),
   compaction: z.object({ enabled: z.boolean(), threshold: z.number(), keepRecentTurns: z.number(), model: z.string().nullable() }),
   memory: z.object({ tools: z.boolean(), extraction: z.boolean(), model: z.string().nullable() }),
   agent: z.object({ enabled: z.boolean(), maxSteps: z.number(), maxMinutes: z.number(), maxTokens: z.number() }),

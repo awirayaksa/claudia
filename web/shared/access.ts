@@ -22,6 +22,7 @@ export const PERMISSION_KEYS = [
   'features.notes',
   'features.schedules',
   'features.agent',
+  'features.research',
 ] as const;
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 export type Permissions = Record<PermissionKey, boolean>;
@@ -45,6 +46,7 @@ export const DEFAULT_PERMISSIONS: Permissions = {
   'features.notes': true,
   'features.schedules': false,
   'features.agent': true,
+  'features.research': true,
 };
 
 export const PermissionsSchema = z.object(

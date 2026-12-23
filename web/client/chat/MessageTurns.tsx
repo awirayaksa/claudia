@@ -16,7 +16,7 @@ import { VersionSwitcher } from './VersionSwitcher';
 import type { ArtifactEvent } from '@/utils/artifacts';
 import { ReadAloudButton } from './voice';
 import { ToolApprovals } from './ToolApprovals';
-import { TaskChip, TodoChecklist, todoOf } from './TodoChecklist';
+import { TaskChip, TodoChecklist, isResearch, todoOf } from './TodoChecklist';
 
 export interface TurnHandlers {
   /** Show the path through this node (a version switch). */
@@ -106,7 +106,7 @@ export function MessageTurns(props: Props) {
     const todo = todoOf(node);
     return (
       <div key={node.id}>
-        {todo && <TodoChecklist items={todo} running={node.status === 'streaming'} />}
+        {todo && <TodoChecklist items={todo} running={node.status === 'streaming'} research={isResearch(node)} />}
         {reply}
         {!readOnly && node.memoryChanges?.length ? <MemoryChip changes={node.memoryChanges} onUndo={props.onUndoMemory} /> : null}
         {props.onArtifact && node.status !== 'streaming' && <ArtifactChips events={props.artifactEvents?.get(node.id)} onOpen={props.onArtifact} />}

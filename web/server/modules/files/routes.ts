@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { ServerContext } from '../../context';
-import { badRequest } from '../../lib/errors';
+import { badRequest, notFound } from '../../lib/errors';
 import { currentUser, requireUser } from '../../auth/rbac';
 import { MAX_UPLOAD_BYTES } from '../../../shared/files';
 
@@ -50,6 +50,33 @@ export async function fileRoutes(app: FastifyInstance, ctx: ServerContext): Prom
       .header('Content-Security-Policy', 'sandbox')
       .header('Cache-Control', 'private, no-store');
     return reply.send(ctx.storage.stream(row.storageKey));
+  });
+
+  // What an attachment preview shows (pages of a PDF are fetched below)
+  app.get('/:id/preview', async (req) => {
+    const { id } = IdParams.parse(req.params);
+    const row = await ctx.files.getOwned(currentUser(req).id, id);
+    const preview = await ctx.files.preview(row);
+    if (preview?.kind === 'pdf') {
+      const { pageCount, ...rest } = preview;
+      return { preview: { ...rest, pages: Array.from({ length: pageCount }, (_, i) => `/api/files/${row.id}/pages/${i + 1}`) } };
+    }
+    return { preview };
+  });
+
+  // A rendered PDF page: an image, nothing from the file runs
+  app.get('/:id/pages/:n', async (req, reply) => {
+    const { id, n } = z.object({ id: z.uuid(), n: z.coerce.number().int().min(1) }).parse(req.params);
+    const row = await ctx.files.getOwned(currentUser(req).id, id);
+    const index = await ctx.files.pdfPageIndex(row);
+    if (!index || n > index.count) throw notFound('Page');
+    const page = await ctx.files.pdfPage(row, n);
+    reply
+      .header('Content-Type', 'image/jpeg')
+      .header('X-Content-Type-Options', 'nosniff')
+      .header('Content-Security-Policy', 'sandbox')
+      .header('Cache-Control', 'private, max-age=3600');
+    return reply.send(page);
   });
 
   app.delete('/:id', async (req) => {

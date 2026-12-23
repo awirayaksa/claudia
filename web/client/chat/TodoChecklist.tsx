@@ -11,13 +11,18 @@ export function todoOf(node: MessageNode): TodoItem[] | null {
   return part?.type === 'todo' ? part.items : null;
 }
 
-export function TodoChecklist({ items, running }: { items: TodoItem[]; running: boolean }) {
+/** Whether the checklist is a research run's progress (else an agent task's plan). */
+export function isResearch(node: MessageNode): boolean {
+  return node.parts.some((p) => p.type === 'todo' && p.kind === 'research');
+}
+
+export function TodoChecklist({ items, running, research = false }: { items: TodoItem[]; running: boolean; research?: boolean }) {
   const { t } = useTranslation();
   const done = items.filter((i) => i.status === 'completed').length;
   return (
-    <div className="mb-3 rounded-lg border border-border bg-surface p-3 text-sm" data-testid="task-checklist">
+    <div className="mb-3 rounded-lg border border-border bg-surface p-3 text-sm" data-testid={research ? 'research-progress' : 'task-checklist'}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="font-medium">{t('task.plan')}</span>
+        <span className="font-medium">{research ? t('research.progress') : t('task.plan')}</span>
         <span className="text-xs text-text-secondary" data-testid="task-progress">
           {t('task.progress', { done, total: items.length })}
         </span>

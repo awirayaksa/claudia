@@ -103,6 +103,14 @@ export interface PlatformSkills {
   delete(id: string): Promise<SkillOperationResult>;
   /** Desktop only: the folder skills are stored in. */
   getDir?(): Promise<SkillOperationResult>;
+  /** Web: import a skill package (.zip / .skill with a SKILL.md, or a .md); `code` says why it failed. */
+  importPackage?(file: File, opts?: { replace?: boolean; shared?: boolean }): Promise<SkillOperationResult & { code?: string }>;
+  /** Web: where a skill downloads as a .zip package. */
+  exportUrl?(id: string): string;
+  /** Web: whether the model may load the skill by itself when a task matches. */
+  setAutoLoad?(id: string, autoLoad: boolean): Promise<SkillOperationResult>;
+  /** Web: whether the user may share skills with everyone (admins). */
+  canShare?(): Promise<boolean>;
   openDir?(): Promise<SkillOperationResult>;
 }
 
@@ -149,7 +157,30 @@ export interface PlatformFiles {
   openLocal?(path: string): Promise<void>;
   /** Desktop: show that file in the system file manager. */
   revealLocal?(path: string): Promise<void>;
+  /**
+   * What an attachment's preview shows (PDF pages as images, or the file's
+   * extracted text). Null: no preview for it (images preview from their URL).
+   */
+  preview?(attachment: Attachment): Promise<FilePreview | null>;
 }
+
+/** An attachment's read-only preview. */
+export type FilePreview =
+  | {
+      kind: 'pdf';
+      /** Page image URLs (the first pages). */
+      pages: string[];
+      totalPages: number;
+      /** Its text, for searching and copying. */
+      text?: string;
+    }
+  | {
+      kind: 'text';
+      text: string;
+      truncated?: boolean;
+      /** How to show it: as is, rendered Markdown, a CSV table, or spreadsheet tabs. */
+      format: 'plain' | 'markdown' | 'csv' | 'sheets';
+    };
 
 /** Host events shared code can subscribe to. */
 export interface PlatformEventMap {

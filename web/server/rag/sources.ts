@@ -202,6 +202,19 @@ export class SourceBuilder {
       .join('\n…\n');
   }
 
+  /** Research: the configured engine's results for a query. */
+  async search(query: string): Promise<SearchResult[]> {
+    const ws = (await this.deps.config.settings()).webSearch;
+    if (ws.engine === 'none') throw new Error('No search engine is set up (Admin → Knowledge).');
+    return webSearch({ engine: ws.engine, baseUrl: ws.baseUrl, cx: ws.cx, count: ws.resultCount, apiKey: await this.deps.config.secret('searchKey') }, query.slice(0, 400));
+  }
+
+  /** Research: a page's passages most relevant to the query (through the SSRF guard). */
+  async readPage(url: string, query: string, maxTokens: number): Promise<{ url: string; title: string; text: string }> {
+    const page = await readUrl(url, this.deps.web);
+    return { url: page.url, title: page.title, text: await this.relevant(page.text, query, maxTokens) };
+  }
+
   private async searchWeb(query: string): Promise<Array<SearchResult & { text: string }>> {
     const settings = await this.deps.config.settings();
     const ws = settings.webSearch;

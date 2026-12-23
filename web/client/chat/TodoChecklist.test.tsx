@@ -4,7 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import '../i18n';
 import reducer, { runEvent, runFollowed } from './run-slice';
-import { TaskChip, TodoChecklist } from './TodoChecklist';
+import { TaskChip, TodoChecklist, isResearch, todoOf } from './TodoChecklist';
 import { taskOutcome } from './task-notify';
 import type { MessageNode } from '@/types/turn.types';
 
@@ -67,5 +67,24 @@ describe('agent task checklist', () => {
     expect(taskOutcome({ ...done, nodes: { ...done.nodes, a: { ...done.nodes.a, status: 'error' } } })?.title).toBe('Task stopped with a problem');
     // A plain chat reply is not a task
     expect(taskOutcome({ ...done, nodes: { a: done.nodes.a } })).toBeNull();
+  });
+});
+
+describe('research progress', () => {
+  it('is titled Research, and the live run keeps it marked as research', () => {
+    let s = reducer({}, runFollowed({ chatId: 'c', runId: 'r' }));
+    const events = [
+      { type: 'message.created' as const, message: node('a', 'assistant') },
+      { type: 'message.todo' as const, messageId: 'a', kind: 'research' as const, items: [{ content: 'Plan the research', status: 'completed' as const }, { content: 'Costs — 4 sources', status: 'in_progress' as const }] },
+    ];
+    events.forEach((event, i) => {
+      s = reducer(s, runEvent({ chatId: 'c', envelope: { seq: i + 1, event } }));
+    });
+    const reply = s.c.nodes.a;
+    expect(isResearch(reply)).toBe(true);
+    render(<TodoChecklist running items={todoOf(reply)!} research={isResearch(reply)} />);
+    expect(screen.getByTestId('research-progress')).toHaveTextContent('Research');
+    expect(screen.getByTestId('task-progress').textContent).toBe('1 of 2 done');
+    expect(screen.getByText('Costs — 4 sources')).toBeInTheDocument();
   });
 });

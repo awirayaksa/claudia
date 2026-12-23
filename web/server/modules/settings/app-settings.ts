@@ -12,6 +12,7 @@ import { DEFAULT_PERMISSIONS, DefaultCapsSchema, PermissionsSchema } from '../..
 import { Banner, ConversationLogSetting } from '../../../shared/admin';
 import { UserDefaultsSchema } from '../../../shared/settings';
 import { AzdoServersSetting } from '../../../shared/azdo';
+import { ArtifactPublishMode } from '../../../shared/artifacts';
 
 export const AppSettingsSchema = {
   'auth.signup': z.object({
@@ -63,6 +64,15 @@ export const AppSettingsSchema = {
   'auth.mfa': z.object({ require: z.enum(['off', 'admins', 'everyone']) }),
   /** Blind comparisons: a model called "Arena" answers with two of these, unnamed until the user votes. */
   arena: z.object({ enabled: z.boolean(), models: z.array(z.string()).max(50) }),
+  /** Publishing artifacts to a link: for anyone with it, signed-in users only, or off. */
+  artifacts: z.object({ publish: ArtifactPublishMode }),
+  /** Research mode's budget per run. */
+  research: z.object({
+    maxSubQuestions: z.number().int().min(2).max(10),
+    maxSearches: z.number().int().min(1).max(100),
+    maxPages: z.number().int().min(1).max(150),
+    gapRounds: z.number().int().min(0).max(3),
+  }),
   /** Near the context limit, summarize the oldest turns instead of dropping them. */
   compaction: z.object({
     enabled: z.boolean(),
@@ -164,6 +174,8 @@ export const APP_SETTING_DEFAULTS: { [K in AppSettingKey]: AppSettingValue<K> } 
   'audit.conversations': { enabled: false, retentionDays: 90, chats: true, api: true, channels: true },
   'auth.mfa': { require: 'off' },
   arena: { enabled: false, models: [] },
+  artifacts: { publish: 'public' },
+  research: { maxSubQuestions: 5, maxSearches: 20, maxPages: 30, gapRounds: 1 },
   compaction: { enabled: true, threshold: 0.8, keepRecentTurns: 4, model: null },
   code: {
     engine: 'browser',

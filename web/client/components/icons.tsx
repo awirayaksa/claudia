@@ -127,6 +127,12 @@ export const HistoryIcon = () => (
     <path d="M3 3v5h5M12 7v5l3 2" />
   </svg>
 );
+export const ResearchIcon = () => (
+  <svg {...base}>
+    <circle cx="10" cy="10" r="6" />
+    <path d="M14.5 14.5L20 20M7.5 10h5M10 7.5v5" />
+  </svg>
+);
 export const TaskIcon = () => (
   <svg {...base}>
     <path d="M9 6h11M9 12h11M9 18h11" />

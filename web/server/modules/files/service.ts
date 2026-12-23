@@ -30,6 +30,13 @@ const MAX_INLINE_IMAGE_BYTES = 8 * 1024 * 1024;
 export const MAX_PDF_PAGES = 20;
 const PDF_PAGE_WIDTH = 1024;
 const pageKey = (row: { storageKey: string }, n: number) => `${row.storageKey}.page-${n}.jpg`;
+/** Text shown in a preview at most (the model's limit is separate). */
+const PREVIEW_TEXT_CHARS = 500_000;
+
+/** An attachment preview as the server sends it (PDF pages are fetched one by one). */
+export type FilePreviewView =
+  | { kind: 'pdf'; pageCount: number; totalPages: number; text?: string }
+  | { kind: 'text'; text: string; format: 'plain' | 'markdown' | 'csv' | 'sheets'; truncated?: boolean };
 
 export class FileService {
   constructor(
@@ -134,20 +141,62 @@ export class FileService {
    * the file. Null when the server has no PDF renderer.
    */
   async pdfPages(row: FileRow): Promise<{ urls: string[]; total: number } | null> {
+    const index = await this.pdfPageIndex(row);
+    if (!index) return null;
+    const urls: string[] = [];
+    for (let n = 1; n <= index.count; n++) urls.push(`data:image/jpeg;base64,${(await this.pdfPage(row, n)).toString('base64')}`);
+    return { urls, total: index.total };
+  }
+
+  /** How many of a PDF's pages are rendered (rendering them the first time), and how many it has. */
+  async pdfPageIndex(row: FileRow): Promise<{ count: number; total: number } | null> {
+    if (row.mime !== 'application/pdf') return null;
     const indexKey = `${row.storageKey}.pages.json`;
-    let index: { count: number; total: number } | null = null;
     try {
-      index = JSON.parse((await this.deps.storage.get(indexKey)).toString('utf-8'));
+      return JSON.parse((await this.deps.storage.get(indexKey)).toString('utf-8'));
     } catch {
       const rendered = await this.deps.extract.renderPdfPages(await this.deps.storage.get(row.storageKey), MAX_PDF_PAGES, PDF_PAGE_WIDTH);
       if (!rendered) return null;
       for (const [i, page] of rendered.pages.entries()) await this.deps.storage.put(pageKey(row, i + 1), page);
-      index = { count: rendered.pages.length, total: rendered.total };
+      const index = { count: rendered.pages.length, total: rendered.total };
       await this.deps.storage.put(indexKey, Buffer.from(JSON.stringify(index)));
+      return index;
     }
-    const urls: string[] = [];
-    for (let n = 1; n <= index!.count; n++) urls.push(`data:image/jpeg;base64,${(await this.deps.storage.get(pageKey(row, n))).toString('base64')}`);
-    return { urls, total: index!.total };
+  }
+
+  /** A rendered PDF page (JPEG), 1-based. */
+  pdfPage(row: FileRow, n: number): Promise<Buffer> {
+    return this.deps.storage.get(pageKey(row, n));
+  }
+
+  /**
+   * What an attachment preview shows: a PDF's rendered pages (with its
+   * text), or a document's extracted text and how to lay it out. Null for
+   * files without either (images preview from their content).
+   */
+  async preview(row: FileRow): Promise<FilePreviewView | null> {
+    if (row.status !== 'ready') return null;
+    const text = row.extractedTextKey ? (await this.deps.storage.get(row.extractedTextKey)).toString('utf-8') : null;
+    const cut = text && text.length > PREVIEW_TEXT_CHARS;
+    const shown = text ? text.slice(0, PREVIEW_TEXT_CHARS) : null;
+    if (row.mime === 'application/pdf') {
+      const index = await this.pdfPageIndex(row).catch((err) => {
+        this.deps.log.warn({ fileId: row.id, err: String(err) }, 'rendering PDF pages for a preview failed');
+        return null;
+      });
+      if (index && index.count > 0) return { kind: 'pdf', pageCount: index.count, totalPages: index.total, ...(shown ? { text: shown } : {}) };
+    }
+    if (shown === null) return null;
+    const ext = /\.([a-z0-9]+)$/i.exec(row.name)?.[1]?.toLowerCase() ?? '';
+    const format =
+      ext === 'csv' || ext === 'tsv' || row.mime === 'text/csv'
+        ? 'csv'
+        : ['xlsx', 'xls', 'xlsm', 'ods'].includes(ext)
+          ? 'sheets'
+          : ['md', 'markdown'].includes(ext) || row.mime === 'text/markdown'
+            ? 'markdown'
+            : 'plain';
+    return { kind: 'text', text: shown, format, ...(cut || row.textTruncated ? { truncated: true } : {}) };
   }
 
   /**

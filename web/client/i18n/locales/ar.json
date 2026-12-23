@@ -437,7 +437,18 @@
     "browser_maxTabs": "علامات التبويب لكل متصفح",
     "browserTest": "اختبر المتصفح",
     "browserTesting": "جارٍ التشغيل…",
-    "browserTestOk": "يعمل (Chromium {{version}})."
+    "browserTestOk": "يعمل (Chromium {{version}}).",
+    "artifacts": "المنتجات",
+    "artifactsPublish": "نشر المنتجات برابط",
+    "artifactsPublic": "أي شخص لديه الرابط",
+    "artifactsOrg": "المستخدمون المسجّلون فقط",
+    "artifactsOff": "معطّل",
+    "research": "البحث المعمّق",
+    "researchHelp": "ميزانية تشغيل واحد للبحث المعمّق. يتطلب البحث على الويب (الإدارة ← المعرفة)؛ ومن يمكنه استخدامه هو صلاحية.",
+    "research_maxSubQuestions": "الأسئلة الفرعية",
+    "research_maxSearches": "عمليات البحث",
+    "research_maxPages": "الصفحات المقروءة",
+    "research_gapRounds": "جولات سدّ الثغرات"
   },
   "notFound": {
     "title": "الصفحة غير موجودة",
@@ -544,7 +555,8 @@
       "features.image_gen": "إنشاء الصور",
       "features.voice": "استخدام الإدخال الصوتي والقراءة بصوت عالٍ",
       "features.notes": "الملاحظات",
-      "features.schedules": "الموجّهات المجدولة"
+      "features.schedules": "الموجّهات المجدولة",
+      "features.research": "استخدام البحث المعمّق (عمليات بحث كثيرة وتقرير طويل)"
     },
     "caps": {
       "tokensPerDay": "الرموز يوميًا",
@@ -879,7 +891,26 @@
     "version": "الإصدار {{n}} من {{count}}",
     "versionShort": "إ{{n}}",
     "changes": "التغييرات",
-    "patchFailed": "لم يُطبَّق تعديل على «{{title}}»"
+    "patchFailed": "لم يُطبَّق تعديل على «{{title}}»",
+    "title": "المنتجات",
+    "search": "ابحث في المنتجات",
+    "type": "النوع",
+    "allTypes": "كل الأنواع",
+    "empty": "تظهر هنا الصفحات والمكوّنات والمستندات والمخططات من محادثاتك.",
+    "noMatch": "لا توجد منتجات مطابقة.",
+    "inChat": "في «{{title}}»",
+    "publish": "نشر",
+    "published": "منشور",
+    "publishLatest": "انشر أحدث إصدار",
+    "publishPublic": "يمكن لأي شخص لديه الرابط فتحه.",
+    "publishOrg": "يمكن للمسجّلين هنا فتحه.",
+    "link": "الرابط",
+    "republish": "انشر أحدث إصدار مجددًا",
+    "unpublish": "إلغاء النشر",
+    "notFound": "هذا المنتج غير منشور، أو لا يمكنك فتحه.",
+    "byline": "بواسطة {{name}} · {{date}}",
+    "remix": "إعادة استخدام",
+    "signInToRemix": "سجّل الدخول لإعادة الاستخدام"
   },
   "voice": {
     "dictate": "إملاء",
@@ -1417,5 +1448,10 @@
     "nothing": "لا يقدّم هذا الخادم موارد أو قوالب.",
     "back": "رجوع",
     "use": "استخدام"
+  },
+  "research": {
+    "toggle": "بحث معمّق",
+    "toggleHelp": "ابحث في هذا بعمق: خطّط وابحث واقرأ مصادر كثيرة، ثم اكتب تقريرًا طويلًا بالاستشهادات (يستغرق بضع دقائق)",
+    "progress": "البحث المعمّق"
   }
 }

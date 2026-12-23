@@ -12,6 +12,12 @@ export interface Skill {
   builtin: boolean;
   /** Absolute path to the .md file on disk (null for built-ins stored in memory) */
   filePath: string | null;
+  /** Web: offered to the model by its description and loaded when a task matches. */
+  autoLoad?: boolean;
+  /** Web: the admin's skill for everyone. */
+  shared?: boolean;
+  /** Web: files of the skill package (scripts/, references/…), relative paths. */
+  files?: string[];
 }
 
 /** Argument passed to create/update skill */

@@ -155,6 +155,13 @@ Phase 5 (advanced tools):
   ```` ```patch id="page" ```` block of SEARCH/REPLACE edits, makes a new
   version, and the panel steps through them and shows what changed. Named
   Markdown documents, Mermaid diagrams and code files open in the panel too.
+- **Artifacts gallery and publishing** (Artifacts in the sidebar): every
+  artifact of your chats at its latest version, with search and a type
+  filter. Publish one from its panel to a `/a/<token>` link (publishing again
+  refreshes it and keeps the link; unpublish any time); whoever opens it
+  signed in can **Remix** it into a new chat. Admin → Settings → Artifacts
+  decides who may open published links: anyone, signed-in users only, or
+  nobody (publishing off). Publishing also needs the `chat.share` permission.
 - **Charts:** a ```` ```chart ```` block (JSON: bar, line, area, scatter or
   pie) is drawn inline with tooltips, a legend that hides series, Copy data
   (CSV) and Download PNG. The desktop app draws them too.
@@ -201,6 +208,15 @@ Phase 4 (knowledge and search):
 - **Web search** (the globe above the message box): SearXNG, Brave, Tavily,
   Google Programmable Search or DuckDuckGo, with the result pages read and
   cited. A SearXNG container is included (`docker compose --profile search`).
+- **Research** (the magnifier above the message box, when web search is set
+  up): the model plans sub-questions, then searches and reads for them in
+  parallel, takes notes with the sources' numbers, searches again where
+  evidence is missing, and writes a long report with `[n]` citations as a
+  Markdown document (open it in the panel to read or export it). Progress
+  shows as a checklist on the reply, survives a reload, and Stop ends it.
+  Admin → Settings → Research sets the budget (sub-questions, searches,
+  pages, gap rounds); the `features.research` permission decides who may
+  use it.
 - **Memory by relevance:** with embeddings on and many memories, only the
   ones closest to the message are sent.
 - **Admin → Knowledge:** the embedding engine (OpenAI-compatible, Ollama, or
@@ -297,8 +313,20 @@ settings, rate limits, a responsive UI) and Phase 1b:
   images (charts, scans, layout), rendered once with the optional
   `@napi-rs/canvas`; connections marked "can't read images" get the text,
   and the user is told.
+- **Attachment previews:** click an attachment, in a message or in the
+  composer, to open it read-only: images full size, PDF pages, a document's
+  text, CSV and spreadsheets as tables.
 - **Skills** stored in the database (built-ins plus each user's own;
-  `/skill args` in the composer).
+  `/skill args` in the composer). Settings → Skills imports **skill
+  packages**: a `.zip` or `.skill` with a `SKILL.md` (name and description
+  in its frontmatter, then the instructions) plus any `scripts/`,
+  `references/` or `assets/` files, or a single `.md`; any skill exports
+  back to a `.zip`. Claude sees only each skill's description and loads the
+  instructions (`load_skill`) and files (`read_skill_file`) when a task
+  matches; turn "Auto" off to keep a skill to `/command` only. Scripts are
+  never run on the server, only by the model through the sandboxed code
+  tool. Admins can share an imported skill with everyone; a user's own
+  skill with the same name wins. `/skill-creator` helps write a new one.
 - **Personal connections** (the `connections.own` permission, off by
   default): users add their own API keys, and every request they cause goes
   through the SSRF guard.

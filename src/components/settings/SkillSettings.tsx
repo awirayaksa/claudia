@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useAppSelector, useAppDispatch } from '../../store';
 import { createSkill, updateSkill, deleteSkill, clearSkillError, setSelectedSkill } from '../../store/slices/skillSlice';
 import type { Skill, SkillWritePayload } from '../../types/skill.types';
@@ -163,7 +163,69 @@ export function SkillSettings() {
   const { skills, error } = useAppSelector((state) => state.skills);
 
   const builtinSkills = skills.filter((s) => s.builtin);
-  const userSkills = skills.filter((s) => !s.builtin);
+  const sharedSkills = skills.filter((s) => !s.builtin && s.shared);
+  const userSkills = skills.filter((s) => !s.builtin && !s.shared);
+  const platformSkills = getPlatform().skills;
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [canShare, setCanShare] = useState(false);
+  const [shareImport, setShareImport] = useState(false);
+  const [importState, setImportState] = useState<{ busy?: boolean; error?: string; replace?: File; done?: string } | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void platformSkills.canShare?.().then((ok) => live && setCanShare(ok));
+    return () => {
+      live = false;
+    };
+  }, [platformSkills]);
+
+  const importFile = async (file: File, replace = false) => {
+    if (!platformSkills.importPackage) return;
+    setImportState({ busy: true });
+    const res = await platformSkills.importPackage(file, { replace, shared: canShare && shareImport });
+    if (res.success && res.skill) setImportState({ done: res.skill.id });
+    else if (res.code === 'skill_exists') setImportState({ error: res.error, replace: file });
+    else setImportState({ error: res.error ?? t('skills.importFailed', "The skill couldn't be imported.") });
+  };
+
+  const skillActions = (skill: Skill, editable: boolean) => (
+    <>
+      {platformSkills.setAutoLoad && editable && (
+        <label
+          className="flex items-center gap-1 text-xs text-text-secondary"
+          title={t('skills.autoLoadHelp', 'Claude loads this skill by itself when a task matches its description')}
+        >
+          <input
+            type="checkbox"
+            checked={skill.autoLoad !== false}
+            onChange={(e) => void platformSkills.setAutoLoad!(skill.id, e.target.checked)}
+            aria-label={t('skills.autoLoadFor', 'Load /{{id}} automatically', { id: skill.id })}
+          />
+          {t('skills.autoLoad', 'Auto')}
+        </label>
+      )}
+      {platformSkills.exportUrl && (
+        <a
+          className="rounded px-2 py-0.5 text-xs text-text-secondary hover:text-text-primary hover:bg-background"
+          href={platformSkills.exportUrl(skill.id)}
+          download
+        >
+          {t('skills.export', 'Export')}
+        </a>
+      )}
+    </>
+  );
+
+  const skillSummary = (skill: Skill) => (
+    <span className="min-w-0 flex-1 text-sm text-text-primary">
+      {skill.description || skill.name}
+      {skill.files?.length ? (
+        <span className="ms-2 text-xs text-text-secondary" title={skill.files.join('\n')}>
+          {t('skills.fileCount', '{{count}} files', { count: skill.files.length })}
+        </span>
+      ) : null}
+    </span>
+  );
 
   const [editMode, setEditMode] = useState<EditMode>({ type: 'none' });
   const [viewingBuiltin, setViewingBuiltin] = useState<Skill | null>(null);
@@ -215,17 +277,70 @@ export function SkillSettings() {
           </p>
         </div>
         {editMode.type === 'none' && (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              dispatch(clearSkillError());
-              setEditMode({ type: 'new' });
-            }}
-          >
-            + {t('skills.new', 'New Skill')}
-          </Button>
+          <div className="flex items-center gap-2">
+            {platformSkills.importPackage && (
+              <>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept=".zip,.skill,.md"
+                  className="hidden"
+                  data-testid="skill-import-input"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (file) void importFile(file);
+                  }}
+                />
+                <Button variant="secondary" onClick={() => fileInput.current?.click()} disabled={importState?.busy}>
+                  {t('skills.import', 'Import')}
+                </Button>
+              </>
+            )}
+            <Button
+              variant="secondary"
+              onClick={() => {
+                dispatch(clearSkillError());
+                setEditMode({ type: 'new' });
+              }}
+            >
+              + {t('skills.new', 'New Skill')}
+            </Button>
+          </div>
         )}
       </div>
+
+      {platformSkills.importPackage && (
+        <div className="space-y-1 text-xs text-text-secondary">
+          <p>
+            {t(
+              'skills.importHelp',
+              'Import a skill package: a .zip or .skill with a SKILL.md (name and description in its frontmatter, then the instructions) and any scripts/, references/ or assets/ files, or a single .md. Claude sees each skill’s description and loads the rest only when a task matches.'
+            )}
+          </p>
+          {canShare && (
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={shareImport} onChange={(e) => setShareImport(e.target.checked)} />
+              {t('skills.shareImport', 'Share imported skills with everyone')}
+            </label>
+          )}
+          {importState?.done && (
+            <p className="text-success" role="status">
+              {t('skills.imported', 'Imported /{{id}}.', { id: importState.done })}
+            </p>
+          )}
+          {importState?.error && (
+            <p className="text-error" role="alert">
+              {importState.error}{' '}
+              {importState.replace && (
+                <button className="underline" onClick={() => void importFile(importState.replace!, true)}>
+                  {t('skills.replace', 'Replace it')}
+                </button>
+              )}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* New skill form */}
       {editMode.type === 'new' && (
@@ -267,6 +382,33 @@ export function SkillSettings() {
         </div>
       </div>
 
+      {sharedSkills.length > 0 && (
+        <div>
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-secondary">
+            {t('skills.shared', 'Shared with everyone')}
+          </h4>
+          <div className="space-y-1">
+            {sharedSkills.map((skill) => (
+              <div key={`shared:${skill.id}`} className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2">
+                <code className="w-32 shrink-0 font-mono text-xs text-accent">/{skill.id}</code>
+                {skillSummary(skill)}
+                <div className="flex items-center gap-1">
+                  {skillActions(skill, canShare && !userSkills.some((u) => u.id === skill.id))}
+                  {canShare && !userSkills.some((u) => u.id === skill.id) && (
+                    <button
+                      className="rounded px-2 py-0.5 text-xs text-text-secondary hover:text-error hover:bg-background"
+                      onClick={() => void handleDelete(skill.id)}
+                    >
+                      {t('common.delete', 'Delete')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* User skills */}
       <div>
         <div className="mb-2 flex items-center justify-between">
@@ -304,8 +446,9 @@ export function SkillSettings() {
                 ) : (
                   <div className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2">
                     <code className="w-32 shrink-0 font-mono text-xs text-accent">/{skill.id}</code>
-                    <span className="flex-1 text-sm text-text-primary">{skill.description || skill.name}</span>
-                    <div className="flex gap-1">
+                    {skillSummary(skill)}
+                    <div className="flex items-center gap-1">
+                      {skillActions(skill, true)}
                       <button
                         className="rounded px-2 py-0.5 text-xs text-text-secondary hover:text-text-primary hover:bg-background"
                         onClick={() => {
