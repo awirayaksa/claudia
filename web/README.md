@@ -149,7 +149,21 @@ Phase 5 (advanced tools):
   closed), the model is told so after two minutes and the reply carries on.
 - **Artifacts:** HTML pages, SVG images and React components in a reply get
   a Preview button; they run on the sandbox origin in a script-only frame
-  with no network, cookies, storage or access to the app.
+  with no network, cookies, storage or access to the app. A block named in
+  its fence line (```` ```html id="page" title="Pricing" ````) keeps its
+  versions across the chat: writing it again with the same id, or a
+  ```` ```patch id="page" ```` block of SEARCH/REPLACE edits, makes a new
+  version, and the panel steps through them and shows what changed. Named
+  Markdown documents, Mermaid diagrams and code files open in the panel too.
+- **Charts:** a ```` ```chart ```` block (JSON: bar, line, area, scatter or
+  pie) is drawn inline with tooltips, a legend that hides series, Copy data
+  (CSV) and Download PNG. The desktop app draws them too.
+- **Edit in place:** select part of a reply, choose Edit and say how it
+  should change; only that passage is rewritten, as a new version of the
+  reply (switch back with `‹ 1/2 ›` to undo), and the change is highlighted.
+- **MCP resources and prompts** (the plug button by the message box): attach
+  a resource of a switched-on tool server as a file, or run one of its
+  prompts with its arguments to fill the message box.
 - **Image generation** (the Image button; Admin → Media): OpenAI-compatible,
   AUTOMATIC1111, ComfyUI (your workflow) or Gemini. Pictures are kept as the
   user's files and shown in the reply.
@@ -279,7 +293,10 @@ settings, rate limits, a responsive UI) and Phase 1b:
 - **Attachments:** uploads are stored in `DATA_DIR/storage`; PDF, Word,
   Excel, PowerPoint, HTML and text are parsed in a worker pool with size, time
   and zip-bomb limits, and their text reaches the model. Images are sent as
-  images.
+  images. Models that read pictures also get a PDF's first 20 pages as
+  images (charts, scans, layout), rendered once with the optional
+  `@napi-rs/canvas`; connections marked "can't read images" get the text,
+  and the user is told.
 - **Skills** stored in the database (built-ins plus each user's own;
   `/skill args` in the composer).
 - **Personal connections** (the `connections.own` permission, off by

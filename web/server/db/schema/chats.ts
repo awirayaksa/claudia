@@ -86,6 +86,8 @@ export interface MessageMeta {
   stopReason?: 'length';
   /** Assistant nodes: the path up to here was read for memories to learn. */
   memoryScanned?: boolean;
+  /** Assistant nodes: a version made by rewriting a passage of another (`from`) as told. */
+  edited?: { from: string; instruction: string };
 }
 
 export interface MessageFeedback {

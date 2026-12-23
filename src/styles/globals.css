@@ -227,3 +227,8 @@ textarea {
 .animate-claudia-thinking {
   animation: claudia-thinking 1.4s ease-in-out infinite;
 }
+
+/* A passage just rewritten with Edit (CSS Custom Highlight API) */
+::highlight(claudia-edited) {
+  background-color: rgb(250 204 21 / 0.45);
+}

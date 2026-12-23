@@ -335,6 +335,8 @@ function AssistantTurn(
   const select = props.onVersion ?? ((id: string) => props.onSelect?.(leafUnder(nodes, id)));
   return (
     <>
+      {/* Marks the reply for the selection menu's Edit */}
+      <div data-editable-message={readOnly ? undefined : node.id}>
       <ChatMessage
         message={toDisplayMessage(node)}
         authorLabel={props.authorLabel}
@@ -359,6 +361,7 @@ function AssistantTurn(
           </>
         }
       />
+      </div>
       {node.stopReason === 'length' && !readOnly && (
         <CutOffNotice disabled={running} onContinue={props.onContinue ? () => props.onContinue!(node) : undefined} />
       )}

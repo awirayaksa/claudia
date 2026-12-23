@@ -281,6 +281,14 @@ export const api = createApi({
         queryFulfilled.catch(patch.undo);
       },
     }),
+    /** Rewrite a passage of a reply as told: a new version of the reply, made current. */
+    editPassage: b.mutation<
+      { messageId: string; passage: string },
+      { chatId: string; messageId: string; selected: string; before?: string; instruction: string; model?: string }
+    >({
+      query: ({ chatId, messageId, ...body }) => ({ url: `/chats/${chatId}/messages/${messageId}/edit-passage`, method: 'POST', body }),
+      invalidatesTags: (_r, _e, { chatId }) => [{ type: 'Chat', id: chatId }],
+    }),
     forkChat: b.mutation<{ chat: ChatSummary }, { id: string; messageId: string }>({
       query: ({ id, messageId }) => ({ url: `/chats/${id}/fork`, method: 'POST', body: { messageId } }),
       invalidatesTags: ['Chats'],
@@ -955,6 +963,7 @@ export const {
   useAnswerToolApprovalMutation,
   useMcpServersQuery,
   useMcpCatalogQuery,
+  useEditPassageMutation,
   useReadMcpResourceMutation,
   useRunMcpPromptMutation,
   useSetMcpServerEnabledMutation,

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ChatInput, type ChatInputRef } from '@/components/chat/ChatInput';
 import { SuggestedPrompts } from '@/components/chat/SuggestedPrompts';
 import { TextSelectionMenu } from '@/components/chat/TextSelectionMenu';
+import { flashPassage } from '../chat/flash-passage';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { setEffortLevel } from '@/store/slices/composerSlice';
 import { loadSkills } from '@/store/slices/skillSlice';
@@ -22,6 +23,7 @@ import {
   useCreateChatMutation,
   useFoldersQuery,
   useForkChatMutation,
+  useEditPassageMutation,
   useMcpServersQuery,
   useArenaVoteMutation,
   useMySettingsQuery,
@@ -160,6 +162,7 @@ export function ChatPage() {
   const [answerApproval] = useAnswerToolApprovalMutation();
   const [updateChat] = useUpdateChatMutation();
   const [forkChat] = useForkChatMutation();
+  const [editPassage] = useEditPassageMutation();
   const [rateMessage] = useRateMessageMutation();
   const [updateMySettings] = useUpdateMySettingsMutation();
   const { follow } = useRunFollower();
@@ -465,7 +468,26 @@ export function ChatPage() {
   return (
     <div className="flex h-full flex-col">
       <ChatHeader chat={chat} temporary={temporary} onTemporaryChange={setTemporary} />
-      {!isEmpty && selectionModel && <TextSelectionMenu containerRef={scrollRef} model={selectionModel} />}
+      {!isEmpty && selectionModel && (
+        <TextSelectionMenu
+          containerRef={scrollRef}
+          model={selectionModel}
+          onEditPassage={
+            chat && !running
+              ? async (edit) => {
+                  const res = await editPassage({ chatId: chat.id, ...edit, model: selectionModel }).unwrap().catch((err) => {
+                    throw new Error(errorMessage(err) ?? String(err));
+                  });
+                  // Once the new version is on the page, show what changed
+                  setTimeout(() => {
+                    const el = document.querySelector(`[data-editable-message="${res.messageId}"]`);
+                    if (el) flashPassage(el, res.passage);
+                  }, 400);
+                }
+              : undefined
+          }
+        />
+      )}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto" data-testid="messages">
         <div className="mx-auto w-full max-w-3xl px-4 pb-6 pt-2 md:pt-6">
           {isEmpty ? (
