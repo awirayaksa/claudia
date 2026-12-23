@@ -13,6 +13,7 @@ import { Message } from '../../types/message.types';
 import { normalizeMath } from '../../utils/math-delimiters';
 import { citationIndex, linkCitations } from '../../utils/citations';
 import { MermaidDiagram } from './MermaidDiagram';
+import { ChartBlock } from './ChartBlock';
 import { SvgDiagram, isSvgBlock } from './SvgDiagram';
 import { useT } from '../../i18n';
 import { copyText } from '../../utils/clipboard';
@@ -115,6 +116,9 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = React.memo(({ c
             </div>
           ) : null;
 
+          if (codeBlock && language === 'chart') {
+            return <ChartBlock code={source} fallback={codeBlock} />;
+          }
           if (codeBlock && language === 'mermaid') {
             return <MermaidDiagram code={source} isDark={isDark} fallback={codeBlock} />;
           }

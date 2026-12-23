@@ -15,7 +15,17 @@ How to draw:
 - Text: font-family="system-ui, sans-serif", 13px for labels and 12px for annotations, text-anchor="middle" in shapes, and an explicit fill on every <text> (the group's stroke color inside shapes, #444 for annotations). Keep labels short and keep everything at least 16px inside the viewBox.
 - No scripts, event handlers, external images, fonts or links, and no <foreignObject>.
 - After each diagram, write a one-sentence caption as normal text saying what to notice. Keep the explanation in the text; don't refer to "the SVG code".
-- For a plain flowchart, sequence or state diagram, a \`\`\`mermaid block is fine instead.`;
+- For a plain flowchart, sequence or state diagram, a \`\`\`mermaid block is fine instead.
+
+## Charts
+
+For numbers worth seeing (trends, comparisons, shares), write a \`\`\`chart block: JSON the chat draws as an interactive chart, e.g.
+\`\`\`chart
+{"type": "bar", "title": "Monthly sales", "data": [{"month": "Jan", "sales": 120}, {"month": "Feb", "sales": 150}], "x": "month", "y": ["sales"], "unit": "$"}
+\`\`\`
+- "type": bar, line, area, scatter or pie. "data": rows (up to 500). "x": the field for categories (scatter: a number). "y": the number field(s) to plot (pie: one).
+- Optional: "title", "xLabel", "yLabel", "unit" ("$", "%", "kg"…), "stacked": true for stacked bars or areas.
+- Use only numbers from the conversation or your tools; never invent data. Put a sentence before or after saying what it shows.`;
 
 /** The global system prompt the desktop sends: the diagram guidance (unless turned off), then the user's own. */
 export function withVisualExplanations(systemPrompt: string, enabled: boolean | undefined): string {
