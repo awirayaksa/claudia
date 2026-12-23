@@ -136,5 +136,8 @@
     "unified": "^11.0.5",
     "vite": "^5.0.0",
     "vitest": "^3.2.4"
+  },
+  "optionalDependencies": {
+    "@napi-rs/canvas": "^0.1.80"
   }
 }

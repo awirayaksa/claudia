@@ -114,6 +114,15 @@ export class ExtractPool {
     return Buffer.from(await this.run<Uint8Array>({ op: 'png', svg, scale }, 20_000));
   }
 
+  /** A PDF's first pages as JPEGs (for models that read pictures); null without a renderer. */
+  async renderPdfPages(buffer: Buffer, maxPages: number, maxWidth: number): Promise<{ pages: Buffer[]; total: number } | null> {
+    const res = await this.run<{ pages: Uint8Array[]; total: number } | null>(
+      { op: 'pdfpages', data: new Uint8Array(buffer), maxPages, maxWidth },
+      Math.max(this.timeoutMs, 120_000)
+    );
+    return res ? { pages: res.pages.map((p) => Buffer.from(p)), total: res.total } : null;
+  }
+
   /** Markdown laid out as a PDF (PDF and Word built-ins; there is no browser on the server). */
   async renderMarkdownPdf(markdown: string, options: PdfOptions, images: Record<string, string>): Promise<Buffer> {
     const size = markdown.length + Object.values(images).reduce((n, u) => n + u.length, 0);

@@ -24,6 +24,38 @@ export async function parsePdf(buffer: Buffer): Promise<{ pages: string[] }> {
   }
 }
 
+/**
+ * A PDF's first pages as JPEG images, each at most `maxWidth` pixels wide,
+ * for models that read pictures (charts, scans, layout). Null when no
+ * renderer is installed (@napi-rs/canvas is optional).
+ */
+export async function renderPdfPages(buffer: Buffer, maxPages: number, maxWidth: number): Promise<{ pages: Uint8Array[]; total: number } | null> {
+  const canvasImport = () => import('@napi-rs/canvas');
+  try {
+    await canvasImport();
+  } catch {
+    return null;
+  }
+  const { getDocumentProxy, renderPageAsImage } = await import('unpdf');
+  const pdf = await getDocumentProxy(new Uint8Array(buffer), { disableFontFace: true, useSystemFonts: false, verbosity: 0 });
+  try {
+    const sharp = (await import('sharp')).default;
+    const pages: Uint8Array[] = [];
+    const count = Math.min(pdf.numPages, maxPages);
+    for (let n = 1; n <= count; n++) {
+      const page = await pdf.getPage(n);
+      const width = page.getViewport({ scale: 1 }).width || 612;
+      const png = await renderPageAsImage(pdf, n, { canvasImport, scale: Math.min(2, maxWidth / width) });
+      // JPEG on white: a fraction of the PNG's size, which matters for the request
+      const jpeg = await sharp(Buffer.from(png)).flatten({ background: '#ffffff' }).jpeg({ quality: 78 }).toBuffer();
+      pages.push(new Uint8Array(jpeg));
+    }
+    return { pages, total: pdf.numPages };
+  } finally {
+    await pdf.cleanup().catch(() => {});
+  }
+}
+
 export async function parseDocx(buffer: Buffer): Promise<{ text: string; warnings: string[] }> {
   inspectZip(buffer);
   const mammoth = await import('mammoth');

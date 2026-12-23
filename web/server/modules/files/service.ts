@@ -8,6 +8,7 @@ import { uuidv7 } from '../../lib/ids';
 import type { Storage } from '../../storage/local';
 import type { ExtractPool } from '../../extract/pool';
 import type { FileView } from '../../../shared/files';
+import type { ResolvedFile } from '../../../../src/services/chat/message-builder';
 
 export type FileRow = typeof files.$inferSelect;
 
@@ -25,6 +26,10 @@ export function sniffImage(data: Buffer): string | null {
 
 /** Images sent to the model inline are capped at this size. */
 const MAX_INLINE_IMAGE_BYTES = 8 * 1024 * 1024;
+/** A PDF's pages sent as images to models that read pictures: at most this many, this wide. */
+export const MAX_PDF_PAGES = 20;
+const PDF_PAGE_WIDTH = 1024;
+const pageKey = (row: { storageKey: string }, n: number) => `${row.storageKey}.page-${n}.jpg`;
 
 export class FileService {
   constructor(
@@ -117,13 +122,49 @@ export class FileService {
     await this.deps.db.delete(files).where(eq(files.id, id));
     await this.deps.storage.delete(row.storageKey);
     if (row.extractedTextKey) await this.deps.storage.delete(row.extractedTextKey);
+    // Rendered PDF pages, if any
+    if (row.mime === 'application/pdf') {
+      for (let n = 1; n <= MAX_PDF_PAGES; n++) await this.deps.storage.delete(pageKey(row, n)).catch(() => {});
+      await this.deps.storage.delete(`${row.storageKey}.pages.json`).catch(() => {});
+    }
   }
 
-  /** What the model gets for a file: extracted text, or an image as a data URL. */
-  async forModel(row: FileRow): Promise<{ kind: 'text'; text: string; truncated?: boolean } | { kind: 'image'; url: string } | null> {
+  /**
+   * A PDF's first pages as JPEG data URLs, rendered once and kept next to
+   * the file. Null when the server has no PDF renderer.
+   */
+  async pdfPages(row: FileRow): Promise<{ urls: string[]; total: number } | null> {
+    const indexKey = `${row.storageKey}.pages.json`;
+    let index: { count: number; total: number } | null = null;
+    try {
+      index = JSON.parse((await this.deps.storage.get(indexKey)).toString('utf-8'));
+    } catch {
+      const rendered = await this.deps.extract.renderPdfPages(await this.deps.storage.get(row.storageKey), MAX_PDF_PAGES, PDF_PAGE_WIDTH);
+      if (!rendered) return null;
+      for (const [i, page] of rendered.pages.entries()) await this.deps.storage.put(pageKey(row, i + 1), page);
+      index = { count: rendered.pages.length, total: rendered.total };
+      await this.deps.storage.put(indexKey, Buffer.from(JSON.stringify(index)));
+    }
+    const urls: string[] = [];
+    for (let n = 1; n <= index!.count; n++) urls.push(`data:image/jpeg;base64,${(await this.deps.storage.get(pageKey(row, n))).toString('base64')}`);
+    return { urls, total: index!.total };
+  }
+
+  /**
+   * What the model gets for a file: extracted text, an image as a data URL,
+   * or (PDFs, with `pages`) the text and the first pages as images.
+   */
+  async forModel(row: FileRow, opts: { pages?: boolean } = {}): Promise<ResolvedFile | null> {
     if (row.status !== 'ready') return null;
     if (row.extractedTextKey) {
       const text = (await this.deps.storage.get(row.extractedTextKey)).toString('utf-8');
+      if (opts.pages && row.mime === 'application/pdf') {
+        const pages = await this.pdfPages(row).catch((err) => {
+          this.deps.log.warn({ fileId: row.id, err: String(err) }, 'rendering PDF pages failed; sending the text only');
+          return null;
+        });
+        if (pages && pages.urls.length > 0) return { kind: 'document', text, truncated: row.textTruncated, pages: pages.urls, totalPages: pages.total };
+      }
       return { kind: 'text', text, truncated: row.textTruncated };
     }
     if (row.mime.startsWith('image/') && row.size <= MAX_INLINE_IMAGE_BYTES) {

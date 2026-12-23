@@ -564,15 +564,21 @@ export class MCPClientWrapper extends EventEmitter {
         name,
         arguments: args,
       });
-      return (result.messages || []).map((message) => ({
-        role: message.role as 'user' | 'assistant',
-        content: {
-          type: (message.content as any).type || 'text',
-          text: (message.content as any).text,
-          data: (message.content as any).data,
-          mimeType: (message.content as any).mimeType,
-        },
-      }));
+      return (result.messages || []).map((message) => {
+        const content = message.content as any;
+        // An embedded resource carries its text or bytes inside `resource`
+        const resource = content.type === 'resource' ? content.resource ?? {} : null;
+        return {
+          role: message.role as 'user' | 'assistant',
+          content: {
+            type: content.type || 'text',
+            text: resource ? resource.text : content.text,
+            data: resource ? resource.blob : content.data,
+            mimeType: resource ? resource.mimeType : content.mimeType,
+            ...(resource?.uri ? { uri: resource.uri } : {}),
+          },
+        };
+      });
     } catch (error) {
       this.addLog(`Get prompt failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
       throw error;

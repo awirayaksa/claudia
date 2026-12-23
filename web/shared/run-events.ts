@@ -60,7 +60,7 @@ export type RunEvent =
        * sources: a knowledge, reference or web search note; sources_failed: they couldn't be loaded;
        * history_compacted: earlier turns were summarized to fit.
        */
-      code: 'history_trimmed' | 'history_compacted' | 'context_trimmed' | 'context_overflow' | 'sources' | 'sources_failed';
+      code: 'history_trimmed' | 'history_compacted' | 'context_trimmed' | 'context_overflow' | 'sources' | 'sources_failed' | 'pdf_text_only';
       message: string;
     }
   | { type: 'chat.updated'; chatId: string; title?: string }

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ChatInput, type ChatInputRef } from '@/components/chat/ChatInput';
 import { SuggestedPrompts } from '@/components/chat/SuggestedPrompts';
 import { TextSelectionMenu } from '@/components/chat/TextSelectionMenu';
+import { flashPassage } from '../chat/flash-passage';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { setEffortLevel } from '@/store/slices/composerSlice';
 import { loadSkills } from '@/store/slices/skillSlice';
@@ -22,6 +23,7 @@ import {
   useCreateChatMutation,
   useFoldersQuery,
   useForkChatMutation,
+  useEditPassageMutation,
   useMcpServersQuery,
   useArenaVoteMutation,
   useMySettingsQuery,
@@ -51,11 +53,12 @@ import { TaskFolderPicker } from '../chat/TaskFolderPicker';
 import { askToNotify } from '../chat/task-notify';
 import { PromptVariablesForm } from '../workspace/PromptForm';
 import { StylePicker } from '../chat/StylePicker';
+import { McpButton } from '../chat/McpPicker';
 import { ContextBar, hashMenuItems, refFromItem, sameRef, UrlDialog, urlRefsIn, type FeatureToggle } from '../chat/ContextBar';
 import { useBrowserTools } from '../chat/browser-tools';
 import { ArtifactPanel } from '../chat/ArtifactPanel';
 import { MicButton } from '../chat/voice';
-import type { Artifact } from '@/utils/artifacts';
+import { conversationArtifacts } from '@/utils/artifacts';
 import type { MessageRef } from '@shared/knowledge';
 
 /** The model last picked by this user (per browser), for new chats. */
@@ -128,7 +131,7 @@ export function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chat?.id]);
   const [askUrl, setAskUrl] = useState(false);
-  const [artifact, setArtifact] = useState<Artifact | null>(null);
+  const [artifact, setArtifact] = useState<{ key: string; version: number } | null>(null);
   const toggle = (id: string) => (on: boolean) => setFeatures((f) => ({ ...f, [id]: on }));
   const toggles: FeatureToggle[] = [
     ...(session?.features?.webSearch && permissions?.['features.web_search']
@@ -159,6 +162,7 @@ export function ChatPage() {
   const [answerApproval] = useAnswerToolApprovalMutation();
   const [updateChat] = useUpdateChatMutation();
   const [forkChat] = useForkChatMutation();
+  const [editPassage] = useEditPassageMutation();
   const [rateMessage] = useRateMessageMutation();
   const [updateMySettings] = useUpdateMySettingsMutation();
   const { follow } = useRunFollower();
@@ -221,6 +225,12 @@ export function ChatPage() {
   // Until the finished run's chat is refetched, its leaf is the run's
   const leafId = live?.leafId ?? chat?.currentLeafId ?? null;
   const path = useMemo(() => visiblePath(nodes, leafId), [nodes, leafId]);
+  // The conversation's artifacts and their versions (finished replies only)
+  const artifacts = useMemo(
+    () => conversationArtifacts(path.filter((n) => n.role === 'assistant' && n.status !== 'streaming').map((n) => ({ id: n.id, text: nodeText(n) }))),
+    [path]
+  );
+  const openArtifact = artifact ? artifacts.entries.find((e) => e.key === artifact.key) : undefined;
 
   // Keep the newest message in view while it streams
   const lastText = path.length ? nodeText(path[path.length - 1]).length : 0;
@@ -458,7 +468,26 @@ export function ChatPage() {
   return (
     <div className="flex h-full flex-col">
       <ChatHeader chat={chat} temporary={temporary} onTemporaryChange={setTemporary} />
-      {!isEmpty && selectionModel && <TextSelectionMenu containerRef={scrollRef} model={selectionModel} />}
+      {!isEmpty && selectionModel && (
+        <TextSelectionMenu
+          containerRef={scrollRef}
+          model={selectionModel}
+          onEditPassage={
+            chat && !running
+              ? async (edit) => {
+                  const res = await editPassage({ chatId: chat.id, ...edit, model: selectionModel }).unwrap().catch((err) => {
+                    throw new Error(errorMessage(err) ?? String(err));
+                  });
+                  // Once the new version is on the page, show what changed
+                  setTimeout(() => {
+                    const el = document.querySelector(`[data-editable-message="${res.messageId}"]`);
+                    if (el) flashPassage(el, res.passage);
+                  }, 400);
+                }
+              : undefined
+          }
+        />
+      )}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto" data-testid="messages">
         <div className="mx-auto w-full max-w-3xl px-4 pb-6 pt-2 md:pt-6">
           {isEmpty ? (
@@ -526,7 +555,8 @@ export function ChatPage() {
               onFollowUp={(q) => handleSend(q)}
               onStop={handleStop}
               onApproval={(callId, approved) => live && answerApproval({ runId: live.runId, callId, approved }).unwrap()}
-              onArtifact={setArtifact}
+              onArtifact={(key, version) => setArtifact({ key, version })}
+              artifactEvents={artifacts.events}
               readAloud={voice?.readAloud ?? 'none'}
             />
           )}
@@ -589,6 +619,11 @@ export function ChatPage() {
           toolbarExtras={
             <>
               <StylePicker value={style} onChange={setStyle} disabled={noModels} />
+              <McpButton
+                disabled={noModels}
+                onAttach={(files) => inputRef.current?.addAttachments(files)}
+                onPrompt={(text) => inputRef.current?.setMessage(text)}
+              />
               <CloudButton
                 disabled={noModels}
                 onImported={(file) =>
@@ -613,7 +648,14 @@ export function ChatPage() {
             if (prompt) openPrompt(prompt, insert);
           }}
         />
-        {artifact && <ArtifactPanel artifact={artifact} onClose={() => setArtifact(null)} />}
+        {artifact && openArtifact && (
+          <ArtifactPanel
+            entry={openArtifact}
+            version={Math.min(artifact.version, openArtifact.versions.length)}
+            onVersion={(version) => setArtifact({ key: artifact.key, version })}
+            onClose={() => setArtifact(null)}
+          />
+        )}
         {askUrl && (
           <UrlDialog
             onClose={() => setAskUrl(false)}

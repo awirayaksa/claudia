@@ -45,6 +45,23 @@ export async function startMockMcp(): Promise<MockMcp> {
         content: [{ type: 'resource' as const, resource: { uri: 'ui://mock/panel', mimeType: 'text/html', text: '<p>panel</p>' } }],
       };
     });
+    // A resource to attach and a prompt to run from the composer
+    server.registerResource('Style guide', 'docs://style-guide.md', { description: 'House style', mimeType: 'text/markdown' }, async (uri) => ({
+      contents: [{ uri: uri.href, mimeType: 'text/markdown', text: '# Style guide\n\nUse the Oxford comma.' }],
+    }));
+    server.registerPrompt(
+      'review',
+      { description: 'Review code', argsSchema: { language: z.string(), focus: z.string().optional() } },
+      async ({ language, focus }) => ({
+        messages: [
+          { role: 'user' as const, content: { type: 'text' as const, text: `Review this ${language} code${focus ? `, focusing on ${focus}` : ''}.` } },
+          {
+            role: 'user' as const,
+            content: { type: 'resource' as const, resource: { uri: 'docs://checklist.md', mimeType: 'text/markdown', text: '- [ ] Tests' } },
+          },
+        ],
+      })
+    );
     return server;
   };
 

@@ -23,6 +23,7 @@ import {
 } from '../../../shared/chats';
 import { ChatRepo, maskArena, pathTo, toChatSummary, toFolder, toNode, toShareView } from './repo';
 import { chatToMarkdown } from '../../../../src/services/chat/chat-markdown';
+import { cleanReplacement, locatePassage, passageEditPrompt, splicePassage } from '../../../../src/utils/passage';
 import { ChatTransfer, dropNulls } from './transfer';
 import { readableKbIds } from '../../rag/sources';
 
@@ -207,6 +208,77 @@ export async function chatRoutes(app: FastifyInstance, ctx: ServerContext): Prom
       .returning({ id: messages.id });
     if (!row) throw notFound('Reply');
     return { ok: true };
+  });
+
+  // Rewrite one passage of a reply (selected in the page) as told; saved as a new version of the reply
+  app.post('/:id/messages/:messageId/edit-passage', { config: completionRateLimit(ctx) }, async (req) => {
+    const me = currentUser(req);
+    const { id, messageId } = z.object({ id: z.uuid(), messageId: z.uuid() }).parse(req.params);
+    const body = z
+      .object({
+        selected: z.string().trim().min(1).max(20_000),
+        before: z.string().max(500).optional(),
+        instruction: z.string().trim().min(1).max(2_000),
+        /** For replies whose model is gone or unknown. */
+        model: z.string().min(1).optional(),
+      })
+      .parse(req.body);
+    const chat = await repo.getOwned(me.id, id);
+    const [row] = await ctx.db
+      .select()
+      .from(messages)
+      .where(and(eq(messages.id, messageId), eq(messages.chatId, chat.id), eq(messages.role, 'assistant')));
+    if (!row) throw notFound('Reply');
+    if (row.status === 'streaming') throw badRequest('Wait for the reply to finish.', 'reply_busy');
+
+    // The text part the passage is in
+    const located = row.parts.flatMap((part, index) => {
+      if (part.type !== 'text') return [];
+      const range = locatePassage(part.text, body.selected, body.before);
+      return range ? [{ index, text: part.text, range }] : [];
+    });
+    if (located.length !== 1) {
+      throw badRequest("That passage couldn't be found in the reply's text. Select text within one paragraph or list.", 'passage_not_found');
+    }
+    const { index, text, range } = located[0];
+    const passage = text.slice(range.start, range.end);
+    const fullText = row.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+
+    await ctx.usage.check(me);
+    const modelId = row.modelId ?? body.model;
+    if (!modelId) throw badRequest('Choose a model.', 'model_required');
+    const target = await ctx.models.resolve(modelId, me.role, me.id).catch(async (err) => {
+      if (!body.model || body.model === modelId) throw err;
+      return ctx.models.resolve(body.model, me.role, me.id);
+    });
+    const response = await target.provider.chatCompletion({
+      model: target.providerModelId,
+      messages: passageEditPrompt(fullText, passage, body.instruction),
+      stream: false,
+    });
+    const content = response.choices[0]?.message?.content;
+    const raw = typeof content === 'string' ? content : '';
+    if (!raw.trim()) throw badRequest('The model returned nothing. Try again.', 'edit_empty');
+    const replacement = cleanReplacement(raw, passage);
+    const spliced = splicePassage(text, range, replacement);
+
+    const newId = uuidv7();
+    const parts = row.parts.map((p, i) => (i === index ? { ...p, text: spliced.text } : p));
+    await ctx.db.transaction(async (tx) => {
+      await tx.insert(messages).values({
+        id: newId,
+        chatId: chat.id,
+        parentId: row.parentId,
+        role: 'assistant',
+        parts,
+        modelId: row.modelId,
+        effort: row.effort,
+        status: row.status,
+        meta: { ...row.meta, edited: { from: row.id, instruction: body.instruction } },
+      });
+      await tx.update(chats).set({ currentLeafId: newId, updatedAt: new Date() }).where(eq(chats.id, chat.id));
+    });
+    return { messageId: newId, passage: replacement.trim() };
   });
 
   // A new chat with the path up to one message

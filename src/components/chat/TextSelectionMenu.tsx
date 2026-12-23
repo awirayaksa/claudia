@@ -9,9 +9,16 @@ interface MenuState {
   x: number;
   y: number;
   selectedText: string;
+  /** The reply the selection is in, when it can be edited (data-editable-message). */
+  messageId?: string;
+  /** Rendered text just before the selection in that reply (tells repeats apart). */
+  before?: string;
 }
 
-type PopupMode = 'explain' | 'ask';
+/** Rewrite a passage of a reply as told (Edit). Rejects with a message to show. */
+export type EditPassage = (edit: { messageId: string; selected: string; before: string; instruction: string }) => Promise<void>;
+
+type PopupMode = 'explain' | 'ask' | 'edit';
 
 interface PopupState {
   visible: boolean;
@@ -28,9 +35,11 @@ interface TextSelectionMenuProps {
   containerRef: React.RefObject<HTMLDivElement>;
   /** Model used for Explain / Ask (the conversation's model). */
   model: string;
+  /** Offers Edit on replies marked data-editable-message="<id>". */
+  onEditPassage?: EditPassage;
 }
 
-export function TextSelectionMenu({ containerRef, model }: TextSelectionMenuProps) {
+export function TextSelectionMenu({ containerRef, model, onEditPassage }: TextSelectionMenuProps) {
   const t = useT();
   const [menu, setMenu] = useState<MenuState>({
     visible: false,
@@ -39,6 +48,7 @@ export function TextSelectionMenu({ containerRef, model }: TextSelectionMenuProp
     selectedText: '',
   });
 
+  const [editTarget, setEditTarget] = useState<{ messageId: string; before: string } | null>(null);
   const [popup, setPopup] = useState<PopupState>({
     visible: false,
     mode: null,
@@ -107,12 +117,27 @@ export function TextSelectionMenu({ containerRef, model }: TextSelectionMenuProp
 
         savedRangeRef.current = range.cloneRange();
 
+        // Editable when the whole selection is inside one reply
+        const startEl = (range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement)?.closest('[data-editable-message]');
+        const endEl = (range.endContainer instanceof Element ? range.endContainer : range.endContainer.parentElement)?.closest('[data-editable-message]');
+        let messageId: string | undefined;
+        let before: string | undefined;
+        if (startEl && startEl === endEl) {
+          messageId = startEl.getAttribute('data-editable-message') ?? undefined;
+          const head = document.createRange();
+          head.setStart(startEl, 0);
+          head.setEnd(range.startContainer, range.startOffset);
+          before = head.toString().slice(-80);
+        }
+
         const rect = range.getBoundingClientRect();
         setMenu({
           visible: true,
           x: rect.left + rect.width / 2,
           y: rect.top,
           selectedText: text,
+          messageId,
+          before,
         });
       }, 10);
     };
@@ -224,15 +249,38 @@ export function TextSelectionMenu({ containerRef, model }: TextSelectionMenuProp
     setTimeout(() => questionInputRef.current?.focus(), 50);
   }, [menu, hideMenu]);
 
+  const handleEdit = useCallback(() => {
+    const { selectedText, messageId, before } = menu;
+    if (!messageId) return;
+    const { anchorX, anchorY } = getAnchorFromSavedRange();
+    hideMenu();
+    setEditTarget({ messageId, before: before ?? '' });
+    setPopup({ visible: true, mode: 'edit', anchorX, anchorY, selectedText, question: '', response: '', isLoading: false });
+    setTimeout(() => questionInputRef.current?.focus(), 50);
+  }, [menu, hideMenu]);
+
   const handleSubmitQuestion = useCallback(async () => {
     const { selectedText, question } = popup;
     if (!question.trim()) return;
+
+    if (popup.mode === 'edit') {
+      if (!onEditPassage || !editTarget) return;
+      setPopup((prev) => ({ ...prev, isLoading: true, response: '' }));
+      try {
+        await onEditPassage({ messageId: editTarget.messageId, selected: selectedText, before: editTarget.before, instruction: question.trim() });
+        hidePopup();
+        window.getSelection()?.removeAllRanges();
+      } catch (error: any) {
+        setPopup((prev) => ({ ...prev, isLoading: false, response: `${t('selection.editFailed', "Couldn't edit that passage:")} ${error?.message ?? error}` }));
+      }
+      return;
+    }
 
     setPopup((prev) => ({ ...prev, isLoading: true, response: '' }));
 
     const prompt = `I'm referring to this text: "${selectedText}"\n\nMy question: ${question}`;
     streamResponse(prompt);
-  }, [popup, streamResponse]);
+  }, [popup, streamResponse, onEditPassage, editTarget, hidePopup, t]);
 
   const handleQuestionKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -268,6 +316,22 @@ export function TextSelectionMenu({ containerRef, model }: TextSelectionMenuProp
             </svg>
             {t('selection.ask', 'Ask')}
           </button>
+          {onEditPassage && menu.messageId && (
+            <>
+              <div className="h-3 w-px bg-border" />
+              <button
+                onClick={handleEdit}
+                className="flex items-center gap-1 rounded-full px-2 py-0.5 text-xs text-text-secondary hover:bg-background hover:text-text-primary transition-colors"
+                title={t('selection.editTitle', 'Rewrite the selected passage in place')}
+                data-testid="selection-edit"
+              >
+                <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536M9 13l6.232-6.232a2.5 2.5 0 113.536 3.536L12.536 16.536 8 18l1-4.464z" />
+                </svg>
+                {t('selection.edit', 'Edit')}
+              </button>
+            </>
+          )}
           <div className="h-3 w-px bg-border" />
           <button
             onClick={handleCopy}
@@ -325,20 +389,20 @@ export function TextSelectionMenu({ containerRef, model }: TextSelectionMenuProp
             {/* Mode label */}
             <div className="px-3 pt-2 pb-0">
               <span className="text-xs font-semibold text-text-secondary">
-                {popup.mode === 'ask' ? t('selection.ask', 'Ask') : t('selection.explain', 'Explain')}
+                {popup.mode === 'ask' ? t('selection.ask', 'Ask') : popup.mode === 'edit' ? t('selection.edit', 'Edit') : t('selection.explain', 'Explain')}
               </span>
             </div>
 
             {/* Ask mode: question input */}
-            {popup.mode === 'ask' && !popup.response && !popup.isLoading && (
+            {(popup.mode === 'ask' || popup.mode === 'edit') && !popup.response && !popup.isLoading && (
               <div className="flex items-center gap-2 px-3 py-2">
                 <textarea
                   ref={questionInputRef}
                   value={popup.question}
                   onChange={(e) => setPopup((prev) => ({ ...prev, question: e.target.value }))}
                   onKeyDown={handleQuestionKeyDown}
-                  placeholder={t('selection.askPlaceholder', 'Ask a question...')}
-                  aria-label={t('selection.askPlaceholder', 'Ask a question...')}
+                  placeholder={popup.mode === 'edit' ? t('selection.editPlaceholder', 'How should it change?') : t('selection.askPlaceholder', 'Ask a question...')}
+                  aria-label={popup.mode === 'edit' ? t('selection.editPlaceholder', 'How should it change?') : t('selection.askPlaceholder', 'Ask a question...')}
                   className="flex-1 resize-none rounded-full border border-border bg-background px-3 py-1.5 text-xs text-text-primary placeholder-text-secondary focus:outline-none focus:ring-1 focus:ring-accent"
                   rows={1}
                   style={{ minHeight: 32 }}
@@ -357,7 +421,7 @@ export function TextSelectionMenu({ containerRef, model }: TextSelectionMenuProp
             )}
 
             {/* Ask mode: show question submitted */}
-            {popup.mode === 'ask' && (popup.response || popup.isLoading) && (
+            {(popup.mode === 'ask' || popup.mode === 'edit') && (popup.response || popup.isLoading) && (
               <div className="border-b border-border px-3 py-1.5">
                 <p className="text-xs text-text-secondary">{popup.question}</p>
               </div>

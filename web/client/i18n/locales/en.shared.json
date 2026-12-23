@@ -2,6 +2,12 @@
   "app": {
     "name": "Claudia"
   },
+  "chart": {
+    "copyData": "Copy data",
+    "downloadPng": "Download PNG",
+    "invalid": "This chart can't be drawn: {{reason}}",
+    "label": "Chart"
+  },
   "chat": {
     "compacted_one": "The first exchange was summarized to fit the context",
     "compacted_other": "The first {{count}} exchanges were summarized to fit the context",
@@ -161,6 +167,10 @@
     "close": "Close",
     "copy": "Copy",
     "copyTitle": "Copy selected text to clipboard",
+    "edit": "Edit",
+    "editFailed": "Couldn't edit that passage:",
+    "editPlaceholder": "How should it change?",
+    "editTitle": "Rewrite the selected passage in place",
     "explain": "Explain",
     "explainTitle": "Explain the selected text",
     "generating": "Generating...",

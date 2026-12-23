@@ -99,6 +99,8 @@ export interface MCPPromptMessage {
     text?: string;
     data?: string;
     mimeType?: string;
+    /** An embedded resource's address. */
+    uri?: string;
   };
 }
 
